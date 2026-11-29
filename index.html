@@ -1,1 +1,1901 @@
 
+<!DOCTYPE html>
+<html lang="cs" class="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>KdyMámeVolno – Rozvrh & Docházka</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        brand: {
+                            50: '#eef2ff',
+                            100: '#e0e7ff',
+                            500: '#6366f1',
+                            600: '#4f46e5',
+                            700: '#4338ca',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Vlastní úpravy pro plynulý mobilní zážitek */
+        body {
+            -webkit-tap-highlight-color: transparent;
+            overscroll-behavior-y: contain;
+        }
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        @keyframes pulse-border {
+            0%, 100% { border-color: rgba(16, 185, 129, 0.8); }
+            50% { border-color: rgba(16, 185, 129, 0.3); }
+        }
+        .all-free-glow {
+            animation: pulse-border 2.5s infinite;
+        }
+        @keyframes fadeSlideUp {
+            from {
+                opacity: 0;
+                transform: translateY(8px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+        .animate-card {
+            animation: fadeSlideUp 0.24s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+        .glass-panel {
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 font-sans min-h-screen flex flex-col transition-colors duration-200">
+
+    <!-- Horní lišta -->
+    <header class="sticky top-0 z-30 bg-white/90 dark:bg-slate-900/90 glass-panel border-b border-slate-200 dark:border-slate-800 px-4 py-3">
+        <div class="max-w-4xl mx-auto flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5">
+                <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center text-white font-extrabold text-lg shadow-sm">
+                    4
+                </div>
+                <div>
+                    <h1 class="font-bold text-base sm:text-lg leading-tight tracking-tight flex items-center gap-1.5">
+                        KdyMámeVolno
+                        <span id="connection-dot" class="w-2 h-2 rounded-full bg-amber-400" title="Připojování..."></span>
+                    </h1>
+                    <button id="btn-room-modal" class="text-xs text-slate-500 dark:text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 flex items-center gap-1 font-medium">
+                        <span>Místnost:</span>
+                        <span id="display-room-code" class="font-mono font-bold text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950/60 px-1.5 py-0.5 rounded">...</span>
+                        <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"></path></svg>
+                    </button>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2">
+                <!-- Výběr vlastní identity -->
+                <button id="btn-identity-modal" class="flex items-center gap-1.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 px-2.5 py-1.5 rounded-xl text-xs sm:text-sm font-semibold transition">
+                    <span id="my-avatar-badge" class="w-5 h-5 rounded-full bg-indigo-600 text-white flex items-center justify-center text-[10px] font-bold">?</span>
+                    <span id="my-name-label" class="max-w-[80px] sm:max-w-[120px] truncate">Kdo jsi?</span>
+                </button>
+
+                <!-- Přepínač tmavého režimu -->
+                <button id="btn-theme-toggle" class="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition" aria-label="Přepnout motiv">
+                    <svg id="icon-sun" class="w-5 h-5 hidden dark:block" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"></path></svg>
+                    <svg id="icon-moon" class="w-5 h-5 block dark:hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"></path></svg>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Hlavní obsah -->
+    <main class="flex-1 max-w-4xl w-full mx-auto px-3 sm:px-4 py-4 space-y-4 pb-24">
+
+        <!-- Přepínač týdnů (Tento týden / Příští týden) + Hromadné akce -->
+        <div class="flex flex-wrap items-center justify-between gap-2 bg-white dark:bg-slate-900 p-2 rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-sm">
+            <div class="flex items-center gap-1 bg-slate-100 dark:bg-slate-800/90 p-1 rounded-xl flex-1 sm:flex-initial">
+                <button id="btn-week-1" data-week="week1" class="week-switch-btn flex-1 sm:flex-initial px-3.5 py-1.5 rounded-lg text-xs font-extrabold transition-all duration-200 bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-sm">
+                    📅 Tento týden
+                </button>
+                <button id="btn-week-2" data-week="week2" class="week-switch-btn flex-1 sm:flex-initial px-3.5 py-1.5 rounded-lg text-xs font-extrabold transition-all duration-200 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white">
+                    📆 Příští týden
+                </button>
+            </div>
+
+            <div class="flex items-center gap-1.5 w-full sm:w-auto justify-end">
+                <button id="btn-bulk-modal" class="flex-1 sm:flex-initial flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200/80 dark:border-indigo-800/60 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 active:scale-95 transition">
+                    <span>⚡</span> Hromadné úpravy
+                </button>
+            </div>
+        </div>
+
+        <!-- Zvětšený panel: Nadcházející / Aktuální hodina a účast na ní -->
+        <section id="upcoming-lesson-section" class="bg-gradient-to-br from-indigo-500/10 via-sky-500/10 to-purple-500/10 dark:from-indigo-950/60 dark:via-sky-950/50 dark:to-purple-950/50 border border-indigo-500/30 rounded-2xl p-4 sm:p-5 shadow-sm transition-all">
+            <div class="flex items-center justify-between gap-2 mb-3">
+                <div class="flex items-center gap-2">
+                    <span id="upcoming-badge" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-extrabold uppercase tracking-wider bg-indigo-600 text-white shadow-sm">
+                        ⏰ Nadcházející hodina
+                    </span>
+                    <span id="upcoming-day-time" class="text-xs sm:text-sm font-bold text-slate-600 dark:text-slate-300">Načítám...</span>
+                </div>
+                <button id="btn-filter-free" class="text-xs font-semibold px-2.5 py-1 rounded-lg bg-white/80 dark:bg-slate-800/80 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 hover:bg-emerald-500 hover:text-white dark:hover:bg-emerald-600 transition shrink-0">
+                    Jen společné volno
+                </button>
+            </div>
+            <div id="upcoming-lesson-content">
+                <span class="text-xs text-slate-500 dark:text-slate-400 italic">Načítám nejbližší hodinu a účast...</span>
+            </div>
+        </section>
+
+        <!-- Ovládací lišta dnů + Režim zobrazení -->
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sticky top-[61px] z-20 bg-slate-50/95 dark:bg-slate-950/95 py-1.5 backdrop-blur-sm">
+            <!-- Přepínač dnů v týdnu (Po - Pá) -->
+            <div id="day-tabs" class="grid grid-cols-5 gap-1.5 bg-slate-200/70 dark:bg-slate-800/80 p-1 rounded-2xl flex-1">
+                <!-- Generováno dynamicky -->
+            </div>
+
+            <!-- Přepínač Mřížka Bakaláři a Úprava rozvrhu -->
+            <div class="flex items-center justify-between sm:justify-end gap-2">
+                <button id="btn-toggle-bakalari-grid" class="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-sky-50 dark:bg-sky-950/50 border border-sky-200 dark:border-sky-800 text-sky-700 dark:text-sky-300 hover:bg-sky-100 dark:hover:bg-sky-900/60 transition shadow-sm">
+                    <svg class="w-4 h-4 text-sky-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M3 14h18m-9-4v8m-7 0h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"></path></svg>
+                    <span id="bakalari-view-label">Mřížka Bakaláři</span>
+                </button>
+
+                <button id="btn-edit-mode" class="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-200 hover:border-indigo-500 transition shadow-sm">
+                    <svg class="w-3.5 h-3.5 text-indigo-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"></path></svg>
+                    <span id="edit-mode-label">Upravit předměty</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Legenda stavů -->
+        <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 px-1">
+            <div class="flex items-center gap-3 flex-wrap">
+                <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span> Volno / Můžu</span>
+                <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span> Chci být na hodině</span>
+                <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span> Profesor mě nepustí</span>
+                <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-slate-300 dark:bg-slate-700"></span> Nezadáno</span>
+            </div>
+            <span class="text-slate-400">🔒 Můžeš upravovat pouze svůj stav</span>
+        </div>
+
+        <!-- Kontejner pro hodiny rozvrhu (Denní karty nebo Mřížka Bakaláři) -->
+        <div id="schedule-container" class="space-y-3">
+            <!-- Karty hodin nebo tabulka budou vykresleny zde -->
+        </div>
+
+    </main>
+
+    <!-- Spodní lišta pro rychlou změnu mého stavu nebo sdílení -->
+    <footer class="fixed bottom-0 inset-x-0 z-30 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 px-4 py-2.5">
+        <div class="max-w-4xl mx-auto flex items-center justify-between gap-3">
+            <div class="text-xs text-slate-500 dark:text-slate-400 truncate">
+                Přihlášen jako: <strong id="footer-user-name" class="text-slate-800 dark:text-slate-100">Nevybráno</strong>
+            </div>
+            <button id="btn-share-link" class="flex items-center gap-1.5 bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white text-xs sm:text-sm font-semibold px-4 py-2 rounded-xl shadow-sm transition">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z"></path></svg>
+                <span>Pozvat spolužáky</span>
+            </button>
+        </div>
+    </footer>
+
+    <!-- MODÁLNÍ OKNO 1: Výběr identity (kdo jsem ze 4 spolužáků) -->
+    <div id="modal-identity" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+        <div class="bg-white dark:bg-slate-900 w-full max-w-md rounded-t-3xl sm:rounded-3xl p-6 shadow-2xl border border-slate-200 dark:border-slate-800 space-y-5 animate-fade-in">
+            <div class="flex items-center justify-between">
+                <div>
+                    <h3 class="text-lg font-extrabold">Kdo jsi? 👋</h3>
+                    <p class="text-xs text-slate-500 dark:text-slate-400">Vyber svůj slot v rozvrhu a případně si uprav přezdívku.</p>
+                </div>
+                <button id="close-identity-modal" class="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-500 hover:text-slate-800">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                </button>
+            </div>
+
+            <div id="slots-list" class="space-y-2.5">
+                <!-- 4 sloty spolužáků -->
+            </div>
+
+            <div class="pt-2 border-t border-slate-100 dark:border-slate-800">
+                <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">Upravit jméno vybraného slotu:</label>
+                <div class="flex gap-2">
+                    <input type="text" id="input-member-name" maxlength="16" placeholder="Např. Kuba, Terka..." class="flex-1 px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-transparent focus:border-indigo-500 focus:bg-white dark:focus:bg-slate-950 outline-none text-sm font-medium">
+                    <button id="btn-save-member-name" class="px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm rounded-xl transition">Uložit</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODÁLNÍ OKNO 2: Správa místnosti / Kód rozvrhu -->
+    <div id="modal-room" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+        <div class="bg-white dark:bg-slate-900 w-full max-w-md rounded-t-3xl sm:rounded-3xl p-6 shadow-2xl border border-slate-200 dark:border-slate-800 space-y-5">
+            <div class="flex items-center justify-between">
+                <div>
+                    <h3 class="text-lg font-extrabold">Sdílená místnost 🔗</h3>
+                    <p class="text-xs text-slate-500 dark:text-slate-400">Všichni se stejným kódem vidí rozvrh v reálném čase.</p>
+                </div>
+                <button id="close-room-modal" class="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-500">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                </button>
+            </div>
+
+            <div class="bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800/60 rounded-2xl p-4 text-center space-y-2">
+                <div class="text-xs font-semibold text-indigo-600 dark:text-indigo-400 uppercase tracking-wider">Aktuální kód místnosti</div>
+                <div id="modal-current-code" class="text-2xl font-mono font-extrabold tracking-widest text-slate-900 dark:text-white">...</div>
+                <button id="btn-copy-room-url" class="mt-2 inline-flex items-center gap-1.5 text-xs font-bold bg-indigo-600 text-white px-4 py-2 rounded-xl hover:bg-indigo-700 transition">
+                    Zkopírovat odkaz pro spolužáky
+                </button>
+            </div>
+
+            <div class="space-y-2">
+                <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400">Připojit se k jiné místnosti nebo vytvořit novou:</label>
+                <div class="flex gap-2">
+                    <input type="text" id="input-room-code" maxlength="20" placeholder="Zadej kód (např. 4B-PARTA)" class="flex-1 px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-transparent focus:border-indigo-500 outline-none text-sm font-mono uppercase">
+                    <button id="btn-join-room" class="px-4 py-2.5 bg-slate-800 dark:bg-slate-700 hover:bg-slate-900 text-white font-semibold text-sm rounded-xl transition">Připojit</button>
+                </div>
+                <button id="btn-new-random-room" class="w-full py-2 text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline">
+                    + Vygenerovat úplně nový čistý rozvrh
+                </button>
+                <button id="btn-reset-bakalari" class="w-full py-2 text-xs font-semibold text-emerald-600 dark:text-emerald-400 hover:underline">
+                    ↻ Nahrát čistý rozvrh 4.A a jména členů
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODÁLNÍ OKNO 3: Úprava hodiny a poznámky -->
+    <div id="modal-lesson" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+        <div class="bg-white dark:bg-slate-900 w-full max-w-md rounded-t-3xl sm:rounded-3xl p-6 shadow-2xl border border-slate-200 dark:border-slate-800 space-y-4">
+            <div class="flex items-center justify-between">
+                <div>
+                    <h3 id="modal-lesson-title" class="text-lg font-extrabold">Úprava hodiny</h3>
+                    <p id="modal-lesson-subtitle" class="text-xs text-slate-500 dark:text-slate-400">Pondělí • 1. hodina</p>
+                </div>
+                <button id="close-lesson-modal" class="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-500">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                </button>
+            </div>
+
+            <div class="space-y-3">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">Název předmětu / hodiny</label>
+                    <input type="text" id="input-lesson-subject" maxlength="35" placeholder="Např. M (WLM • 201), Volno..." class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-transparent focus:border-indigo-500 outline-none text-sm font-semibold">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">Společná poznámka k hodině (např. suplování)</label>
+                    <input type="text" id="input-lesson-note" maxlength="60" placeholder="Např. Odpadá matika, supluje Novák..." class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-transparent focus:border-indigo-500 outline-none text-sm">
+                </div>
+                <div id="my-attendance-comment-box" class="bg-indigo-50/70 dark:bg-indigo-950/30 p-3 rounded-2xl border border-indigo-200/70 dark:border-indigo-800/50">
+                    <label class="block text-xs font-bold text-indigo-700 dark:text-indigo-300 mb-1">💬 Můj komentář k docházce (<span id="modal-my-comment-name">vyber si slot</span>)</label>
+                    <input type="text" id="input-my-attendance-comment" maxlength="50" placeholder="Např. Jdu k lékaři, píšeme test, můžu až 13:00..." class="w-full px-3.5 py-2 rounded-xl bg-white dark:bg-slate-900 border border-indigo-200 dark:border-indigo-800 focus:border-indigo-500 outline-none text-sm">
+                </div>
+
+                <!-- Rychlá hromadná změna stavu pro stejný předmět v celém týdnu -->
+                <div id="lesson-bulk-subject-box" class="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-2">
+                    <div class="text-xs font-bold text-slate-700 dark:text-slate-200 flex items-center gap-1.5">
+                        <span>⚡</span> Nastavit můj stav pro všechny hodiny <span id="bulk-subject-code-badge" class="px-1.5 py-0.5 rounded bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300 font-mono">...</span> v tomto týdnu:
+                    </div>
+                    <div class="grid grid-cols-2 gap-1.5">
+                        <button type="button" data-bulk-subj-status="free" class="bulk-subject-btn py-2 px-2.5 rounded-xl text-xs font-bold bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 hover:bg-emerald-500 hover:text-white transition">
+                            ✓ Vše Volno
+                        </button>
+                        <button type="button" data-bulk-subj-status="want" class="bulk-subject-btn py-2 px-2.5 rounded-xl text-xs font-bold bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800 hover:bg-amber-400 hover:text-slate-950 transition">
+                            ★ Vše Chci být
+                        </button>
+                        <button type="button" data-bulk-subj-status="blocked" class="bulk-subject-btn py-2 px-2.5 rounded-xl text-xs font-bold bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800 hover:bg-rose-500 hover:text-white transition">
+                            ✕ Vše Nepustí
+                        </button>
+                        <button type="button" data-bulk-subj-status="unknown" class="bulk-subject-btn py-2 px-2.5 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-slate-200 transition">
+                            – Vymazat stav
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="flex gap-2 pt-2">
+                <button id="btn-save-lesson" class="flex-1 py-3 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm rounded-xl transition shadow-sm">
+                    Uložit název a poznámku
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODÁLNÍ OKNO 4: Quality of Life – Hromadné úpravy rozvrhu -->
+    <div id="modal-bulk" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+        <div class="bg-white dark:bg-slate-900 w-full max-w-md rounded-t-3xl sm:rounded-3xl p-6 shadow-2xl border border-slate-200 dark:border-slate-800 space-y-5 max-h-[90vh] overflow-y-auto">
+            <div class="flex items-center justify-between">
+                <div>
+                    <h3 class="text-lg font-extrabold">Chytré hromadné úpravy ⚡</h3>
+                    <p class="text-xs text-slate-500 dark:text-slate-400">Ušetři klikání – uprav celý předmět, den nebo zkopíruj týden.</p>
+                </div>
+                <button id="close-bulk-modal" class="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-500">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                </button>
+            </div>
+
+            <!-- 1. Hromadně podle předmětu -->
+            <div class="space-y-2.5 bg-slate-50 dark:bg-slate-800/50 p-3.5 rounded-2xl border border-slate-200/80 dark:border-slate-800">
+                <label class="block text-xs font-extrabold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">1. Změnit celý předmět v týdnu</label>
+                <p class="text-[11px] text-slate-500 dark:text-slate-400">Např. „Celý týden mě nepustí na matiku“ nebo „Volné hodiny = mám volno“.</p>
+                <select id="select-bulk-subject" class="w-full px-3 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm font-bold outline-none focus:border-indigo-500">
+                    <!-- Naplní se dynamicky podle předmětů v týdnu -->
+                </select>
+                <div class="grid grid-cols-2 gap-1.5 pt-1">
+                    <button type="button" data-qol-subj="free" class="qol-subject-apply py-2 px-2.5 rounded-xl text-xs font-bold bg-emerald-500 hover:bg-emerald-600 text-white transition shadow-sm">
+                        ✓ Volno / Můžu
+                    </button>
+                    <button type="button" data-qol-subj="want" class="qol-subject-apply py-2 px-2.5 rounded-xl text-xs font-bold bg-amber-400 hover:bg-amber-500 text-slate-950 transition shadow-sm">
+                        ★ Chci být
+                    </button>
+                    <button type="button" data-qol-subj="blocked" class="qol-subject-apply py-2 px-2.5 rounded-xl text-xs font-bold bg-rose-500 hover:bg-rose-600 text-white transition shadow-sm">
+                        ✕ Nepustí mě
+                    </button>
+                    <button type="button" data-qol-subj="unknown" class="qol-subject-apply py-2 px-2.5 rounded-xl text-xs font-bold bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 text-slate-700 dark:text-slate-200 transition">
+                        – Resetovat
+                    </button>
+                </div>
+            </div>
+
+            <!-- 2. Rychlé akce pro celý aktuální den -->
+            <div class="space-y-2 bg-slate-50 dark:bg-slate-800/50 p-3.5 rounded-2xl border border-slate-200/80 dark:border-slate-800">
+                <label class="block text-xs font-extrabold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">2. Rychlá akce pro aktuální den (<span id="qol-current-day-name">Pondělí</span>)</label>
+                <div class="grid grid-cols-2 gap-2">
+                    <button id="btn-qol-day-free-windows" class="py-2.5 px-3 rounded-xl text-xs font-bold bg-white dark:bg-slate-900 border border-emerald-300 dark:border-emerald-700 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 transition text-left">
+                        ✨ Volná okna = Můžu<br><span class="text-[10px] font-normal opacity-75">Jen hodiny bez výuky</span>
+                    </button>
+                    <button id="btn-qol-day-all-free" class="py-2.5 px-3 rounded-xl text-xs font-bold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-indigo-500 transition text-left">
+                        🏖️ Celý den mám volno<br><span class="text-[10px] font-normal opacity-75">Všechny hodiny 0–10</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- 3. Kopírování mezi týdny -->
+            <div class="space-y-2 bg-slate-50 dark:bg-slate-800/50 p-3.5 rounded-2xl border border-slate-200/80 dark:border-slate-800">
+                <label class="block text-xs font-extrabold uppercase tracking-wider text-sky-600 dark:text-sky-400">3. Synchronizace mezi týdny</label>
+                <button id="btn-qol-copy-week" class="w-full py-2.5 px-3.5 rounded-xl text-xs font-bold bg-sky-600 hover:bg-sky-700 text-white transition shadow-sm flex items-center justify-center gap-2">
+                    <span>📋</span> <span id="qol-copy-week-label">Zkopírovat moje stavy z Tento týden do Příští týden</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast notifikace (místo alert) -->
+        // 1. Inicializace Firebase podle pravidel prostředí a projektu rozvrh-4a
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'rozvrh-4a';
+        const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : {
+            apiKey: "AIzaSyANP_HixXOuEXphTA4eAXb56tD3OKI7-zs",
+            authDomain: "rozvrh-4a.firebaseapp.com",
+            projectId: "rozvrh-4a",
+            storageBucket: "rozvrh-4a.firebasestorage.app",
+            messagingSenderId: "343742745656",
+            appId: "1:343742745656:web:47501dc954e3961d2b2acd",
+            measurementId: "G-6HFDHJZJ9M"
+        };
+
+        let app, auth, db;
+        let currentUser = null;
+        let unsubscribeRoom = null;
+
+        // Konstanty rozvrhu
+        const DAYS = [
+            { id: 'mon', short: 'Po', full: 'Pondělí' },
+            { id: 'tue', short: 'Út', full: 'Úterý' },
+            { id: 'wed', short: 'St', full: 'Středa' },
+            { id: 'thu', short: 'Čt', full: 'Čtvrtek' },
+            { id: 'fri', short: 'Pá', full: 'Pátek' }
+        ];
+
+        const PERIODS = [
+            { num: 0, time: '7:05 – 7:50' },
+            { num: 1, time: '8:00 – 8:45' },
+            { num: 2, time: '8:55 – 9:40' },
+            { num: 3, time: '10:00 – 10:45' },
+            { num: 4, time: '10:55 – 11:40' },
+            { num: 5, time: '11:50 – 12:35' },
+            { num: 6, time: '12:45 – 13:30' },
+            { num: 7, time: '13:40 – 14:25' },
+            { num: 8, time: '14:35 – 15:20' },
+            { num: 9, time: '15:25 – 16:10' },
+            { num: 10, time: '16:15 – 17:00' }
+        ];
+
+        // Stavové cykly pro klikání: unknown -> free -> want -> blocked -> unknown
+        const STATUS_CYCLE = ['unknown', 'free', 'want', 'blocked'];
+        const STATUS_CONFIG = {
+            free: {
+                label: 'Volno / Můžu',
+                shortLabel: 'Volno',
+                badgeBg: 'bg-emerald-500 text-white border-emerald-600 shadow-emerald-500/20',
+                dot: 'bg-emerald-500',
+                icon: '✓'
+            },
+            want: {
+                label: 'Chci být na hodině',
+                shortLabel: 'Chci být',
+                badgeBg: 'bg-amber-400 text-slate-950 border-amber-500 shadow-amber-400/20',
+                dot: 'bg-amber-400',
+                icon: '★'
+            },
+            blocked: {
+                label: 'Profesor mě nepustí',
+                shortLabel: 'Nepustí',
+                badgeBg: 'bg-rose-500 text-white border-rose-600 shadow-rose-500/20',
+                dot: 'bg-rose-500',
+                icon: '✕'
+            },
+            unknown: {
+                label: 'Nezadáno',
+                shortLabel: 'Nezadáno',
+                badgeBg: 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700',
+                dot: 'bg-slate-300 dark:bg-slate-600',
+                icon: '–'
+            }
+        };
+
+        const MEMBER_COLORS = [
+            'bg-indigo-600',
+            'bg-emerald-600',
+            'bg-amber-500',
+            'bg-rose-600'
+        ];
+
+        // Globální stav aplikace
+        const state = {
+            roomCode: '4A-GUZL',
+            mySlotIndex: null,
+            selectedWeek: 'week1', // 'week1' = Tento týden, 'week2' = Příští týden
+            selectedDay: 'mon',
+            isBakalariView: false,
+            isEditMode: false,
+            filterOnlyCommonFree: false,
+            roomData: null,
+            editingLesson: null
+        };
+
+        // Vytvoření výchozích dat podle reálného rozvrhu 4.A z Bakalářů (bez skupinových štítků v poznámkách)
+        function buildScheduleTemplate() {
+            const bakalari4A = {
+                mon: {
+                    0: { s: 'Volno před školou', n: '' },
+                    1: { s: 'IJA (KOT • 309)', n: '' },
+                    2: { s: 'IJA (KOT • 309)', n: '' },
+                    3: { s: 'Č (SIM • 201)', n: '' },
+                    4: { s: 'D (CPK • 201)', n: '' },
+                    5: { s: 'Volná hodina / Oběd', n: '' },
+                    6: { s: 'M (WLM • 201)', n: '' },
+                    7: { s: 'TV (MCH • P51)', n: '' },
+                    8: { s: 'Z (CPK • 201)', n: '' },
+                    9: { s: 'Volno po škole', n: '' },
+                    10: { s: 'Volno po škole', n: '' }
+                },
+                tue: {
+                    0: { s: 'Volno před školou', n: '' },
+                    1: { s: 'SAJ (VAN • 003)', n: '' },
+                    2: { s: 'SAJ (VAN • 003)', n: '' },
+                    3: { s: 'N (MTJ • 302)', n: '' },
+                    4: { s: 'M (WLM • 201)', n: '' },
+                    5: { s: 'A (DAN • 103)', n: '' },
+                    6: { s: 'Bi (FEY • 203)', n: '' },
+                    7: { s: 'Volná hodina / Oběd', n: '' },
+                    8: { s: 'IP (KOT • 309)', n: '' },
+                    9: { s: 'IP (HER • 309)', n: '' },
+                    10: { s: 'Volno po škole', n: '' }
+                },
+                wed: {
+                    0: { s: 'Volno před školou', n: '' },
+                    1: { s: 'MS (SVA • 103)', n: '' },
+                    2: { s: 'MS (SVA • 103)', n: '' },
+                    3: { s: 'M (WLM • 201)', n: '' },
+                    4: { s: 'Č (SIM • 201)', n: '' },
+                    5: { s: 'ZSV (LAM • 201)', n: '' },
+                    6: { s: 'N (MTJ • 303)', n: '' },
+                    7: { s: 'Volno po škole', n: '' },
+                    8: { s: 'Volno po škole', n: '' },
+                    9: { s: 'Volno po škole', n: '' },
+                    10: { s: 'Volno po škole', n: '' }
+                },
+                thu: {
+                    0: { s: 'Volno před školou', n: '' },
+                    1: { s: 'CM (-FK- • 104)', n: '' },
+                    2: { s: 'CM (-FK- • 104)', n: '' },
+                    3: { s: 'A (DAN • 251)', n: '' },
+                    4: { s: 'Z (CPK • 210)', n: '' },
+                    5: { s: 'Volná hodina / Oběd', n: '' },
+                    6: { s: 'Č (SIM • 201)', n: '' },
+                    7: { s: 'N (MTJ • 303)', n: '' },
+                    8: { s: 'D (CPK • 209)', n: '' },
+                    9: { s: 'Volno po škole', n: '' },
+                    10: { s: 'Volno po škole', n: '' }
+                },
+                fri: {
+                    0: { s: 'Volno před školou', n: '' },
+                    1: { s: 'M (WLM • 201)', n: '' },
+                    2: { s: 'A (DAN • 003)', n: '' },
+                    3: { s: 'Č (SIM • 201)', n: '' },
+                    4: { s: 'ZSV (LAM • 201)', n: '' },
+                    5: { s: 'TV (MCH • P51)', n: '' },
+                    6: { s: 'Bi (FEY • 108)', n: '' },
+                    7: { s: 'Volno po škole', n: '' },
+                    8: { s: 'Volno po škole', n: '' },
+                    9: { s: 'Volno po škole', n: '' },
+                    10: { s: 'Volno po škole', n: '' }
+                }
+            };
+
+            const schedule = {};
+            DAYS.forEach(d => {
+                schedule[d.id] = {};
+                PERIODS.forEach(p => {
+                    const entry = bakalari4A[d.id]?.[p.num];
+                    schedule[d.id][p.num] = {
+                        subject: entry ? entry.s : 'Volno',
+                        note: entry ? entry.n : '',
+                        statuses: ['unknown', 'unknown', 'unknown', 'unknown'],
+                        comments: ['', '', '', '']
+                    };
+                });
+            });
+            return schedule;
+        }
+
+        function getDefaultMembers() {
+            return [
+                { name: 'Franc', color: MEMBER_COLORS[0] },
+                { name: 'Ústr', color: MEMBER_COLORS[1] },
+                { name: 'Horák', color: MEMBER_COLORS[2] },
+                { name: 'Racek (pedagog)', color: MEMBER_COLORS[3] }
+            ];
+        }
+
+        function createDefaultRoomData() {
+            return {
+                members: getDefaultMembers(),
+                weeks: {
+                    week1: buildScheduleTemplate(),
+                    week2: buildScheduleTemplate()
+                },
+                updatedAt: Date.now()
+            };
+        }
+
+        // Pomocný getter pro rozvrh aktuálně vybraného týdne (zpětně kompatibilní se starším formátem)
+        function getActiveSchedule() {
+            if (!state.roomData) return null;
+            if (state.roomData.weeks && state.roomData.weeks[state.selectedWeek]) {
+                return state.roomData.weeks[state.selectedWeek];
+            }
+            return state.roomData.schedule || null;
+        }
+
+        // Toast notifikace v horní části obrazovky
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            if (!container) return;
+            const toast = document.createElement('div');
+            const bgClass = type === 'success'
+                ? 'bg-emerald-600 text-white'
+                : type === 'error'
+                    ? 'bg-rose-600 text-white'
+                    : 'bg-slate-800 dark:bg-slate-700 text-white';
+            toast.className = `${bgClass} px-4 py-2.5 rounded-2xl shadow-lg text-xs font-bold text-center animate-card transition-all`;
+            toast.textContent = message;
+            container.appendChild(toast);
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transform = 'translateY(-6px)';
+                setTimeout(() => toast.remove(), 220);
+            }, 2600);
+        }
+
+        // Načtení uložených preferencí z URL a localStorage
+        function loadUserPreferences() {
+            try {
+                const savedTheme = localStorage.getItem('kmv_theme');
+                if (savedTheme === 'dark') {
+                    document.documentElement.classList.add('dark');
+                }
+            } catch (e) {}
+
+            try {
+                const urlParams = new URLSearchParams(window.location.search);
+                const urlRoom = urlParams.get('room');
+                const savedRoom = localStorage.getItem('kmv_room_code');
+                if (urlRoom) {
+                    state.roomCode = urlRoom.toUpperCase().replace(/[^A-Z0-9-]/g, '') || '4A-GUZL';
+                } else if (savedRoom) {
+                    state.roomCode = savedRoom;
+                }
+
+                const savedSlot = localStorage.getItem(`kmv_slot_${state.roomCode}`);
+                if (savedSlot !== null) {
+                    state.mySlotIndex = parseInt(savedSlot, 10);
+                }
+            } catch (e) {}
+        }
+
+        function saveRoomCodeToStorage(code) {
+            state.roomCode = code;
+            try {
+                localStorage.setItem('kmv_room_code', code);
+            } catch (e) {
+                console.warn('Nelze uložit do localStorage:', e);
+            }
+            try {
+                if (window.location.protocol !== 'blob:') {
+                    const url = new URL(window.location.href);
+                    url.searchParams.set('room', code);
+                    window.history.replaceState({}, '', url);
+                }
+            } catch (e) {
+                // V náhledovém prostředí (blob/iframe) není replaceState povolen, bezpečně ignorujeme
+            }
+        }
+
+        // Přihlášení k odběru změn místnosti v reálném čase
+        async function subscribeToRoom(roomCode) {
+            if (!currentUser || !db) return;
+            if (unsubscribeRoom) {
+                unsubscribeRoom();
+            }
+
+            saveRoomCodeToStorage(roomCode);
+            updateHeaderUI();
+
+            // RULE 1: Striktní cesta /artifacts/{appId}/public/data/{collectionName}/{documentId}
+            const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'schedules', roomCode);
+
+            try {
+                const snap = await getDoc(roomRef);
+                if (!snap.exists()) {
+                    const initialData = createDefaultRoomData();
+                    await setDoc(roomRef, initialData);
+                }
+            } catch (e) {
+                console.error('Chyba při vytváření místnosti:', e);
+            }
+
+            unsubscribeRoom = onSnapshot(roomRef, async (docSnap) => {
+                if (docSnap.exists()) {
+                    const data = docSnap.data();
+                    // Automatická migrace starší místnosti na 2 týdny (week1, week2)
+                    if (!data.weeks) {
+                        const baseSched = data.schedule || buildScheduleTemplate();
+                        data.weeks = {
+                            week1: JSON.parse(JSON.stringify(baseSched)),
+                            week2: buildScheduleTemplate()
+                        };
+                        try {
+                            await updateDoc(roomRef, { weeks: data.weeks });
+                        } catch (e) {
+                            console.warn('Migrace týdnů odložena:', e);
+                        }
+                    } else if (!data.weeks.week2) {
+                        data.weeks.week2 = buildScheduleTemplate();
+                    }
+
+                    state.roomData = data;
+                    renderAll();
+
+                    // Pokud uživatel ještě nevybral, kdo je, otevřeme mu výběr slotu
+                    if (state.mySlotIndex === null && !sessionStorage.getItem('kmv_prompted')) {
+                        sessionStorage.setItem('kmv_prompted', '1');
+                        openIdentityModal();
+                    }
+                }
+            }, (error) => {
+                console.error('Chyba real-time synchronizace:', error);
+                document.getElementById('connection-dot').className = 'w-2 h-2 rounded-full bg-rose-500';
+            });
+        }
+
+        // Uložení změny stavu člena u konkrétní hodiny (POVOLENO POUZE PRO VLASTNÍ SLOT)
+        async function toggleMemberStatus(dayId, periodNum, memberIdx) {
+            const activeSched = getActiveSchedule();
+            if (!currentUser || !activeSched) return;
+
+            if (state.mySlotIndex === null) {
+                openIdentityModal();
+                showToast('Nejprve si vyber, kdo jsi!');
+                return;
+            }
+
+            if (memberIdx !== state.mySlotIndex) {
+                const targetName = state.roomData.members[memberIdx]?.name || 'spolužáka';
+                showToast(`Můžeš měnit jen svůj stav (ne stav pro ${targetName}) 🔒`, 'error');
+                return;
+            }
+
+            const lesson = activeSched[dayId][periodNum];
+            const currentStatus = lesson.statuses[memberIdx] || 'unknown';
+            const nextIndex = (STATUS_CYCLE.indexOf(currentStatus) + 1) % STATUS_CYCLE.length;
+            const nextStatus = STATUS_CYCLE[nextIndex];
+
+            // Optimistická aktualizace UI pro okamžitou odezvu na mobilu
+            const newStatuses = [...lesson.statuses];
+            newStatuses[memberIdx] = nextStatus;
+            activeSched[dayId][periodNum].statuses = newStatuses;
+            renderAll();
+
+            try {
+                const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'schedules', state.roomCode);
+                await updateDoc(roomRef, {
+                    [`weeks.${state.selectedWeek}.${dayId}.${periodNum}.statuses`]: newStatuses,
+                    updatedAt: Date.now()
+                });
+            } catch (err) {
+                console.error('Chyba při rychlém uložení stavu:', err);
+                showToast('Nepodařilo se uložit změnu', 'error');
+            }
+        }
+
+        // Přímé nastavení konkrétního stavu pro vlastní slot (z rychlých tlačítek Volno / Chci být / Nepustí)
+        async function setMyDirectStatus(dayId, periodNum, targetStatus) {
+            const activeSched = getActiveSchedule();
+            if (!currentUser || !activeSched) return;
+
+            if (state.mySlotIndex === null) {
+                openIdentityModal();
+                showToast('Nejprve si vyber, kdo jsi!');
+                return;
+            }
+
+            const lesson = activeSched[dayId][periodNum];
+            const currentStatus = lesson.statuses[state.mySlotIndex] || 'unknown';
+            const nextStatus = currentStatus === targetStatus ? 'unknown' : targetStatus;
+
+            const newStatuses = [...lesson.statuses];
+            newStatuses[state.mySlotIndex] = nextStatus;
+            activeSched[dayId][periodNum].statuses = newStatuses;
+            renderAll();
+
+            try {
+                const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'schedules', state.roomCode);
+                await updateDoc(roomRef, {
+                    [`weeks.${state.selectedWeek}.${dayId}.${periodNum}.statuses`]: newStatuses,
+                    updatedAt: Date.now()
+                });
+            } catch (err) {
+                console.error('Chyba při přímém uložení stavu:', err);
+                showToast('Nepodařilo se uložit změnu', 'error');
+            }
+        }
+
+        // Uložení předmětu, společné poznámky a vlastního komentáře k docházce
+        async function saveLessonDetails(dayId, periodNum, subject, note, myComment) {
+            const activeSched = getActiveSchedule();
+            if (!currentUser || !activeSched) return;
+
+            const lesson = activeSched[dayId][periodNum];
+            lesson.subject = subject;
+            lesson.note = note;
+
+            const updatedComments = [...(lesson.comments || ['', '', '', ''])];
+            if (state.mySlotIndex !== null && typeof myComment === 'string') {
+                updatedComments[state.mySlotIndex] = myComment.trim();
+            }
+            lesson.comments = updatedComments;
+            renderAll();
+
+            try {
+                const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'schedules', state.roomCode);
+                await updateDoc(roomRef, {
+                    [`weeks.${state.selectedWeek}.${dayId}.${periodNum}.subject`]: subject,
+                    [`weeks.${state.selectedWeek}.${dayId}.${periodNum}.note`]: note,
+                    [`weeks.${state.selectedWeek}.${dayId}.${periodNum}.comments`]: updatedComments,
+                    updatedAt: Date.now()
+                });
+                showToast('Hodina i komentář uloženy', 'success');
+            } catch (err) {
+                console.error('Chyba při ukládání hodiny:', err);
+                showToast('Chyba při ukládání', 'error');
+            }
+        }
+
+        // HROMADNÁ ÚPRAVA: Nastaví můj stav pro všechny hodiny daného předmětu v aktuálním týdnu
+        async function applyBulkSubjectStatus(subjectPrefix, newStatus) {
+            if (state.mySlotIndex === null) {
+                openIdentityModal();
+                showToast('Nejprve si vyber, kdo jsi!');
+                return;
+            }
+            const activeSched = getActiveSchedule();
+            if (!currentUser || !activeSched) return;
+
+            const updates = { updatedAt: Date.now() };
+            let changedCount = 0;
+
+            DAYS.forEach(d => {
+                PERIODS.forEach(p => {
+                    const lesson = activeSched[d.id]?.[p.num];
+                    if (!lesson) return;
+                    const parsed = parseBakalariCell(lesson.subject, lesson.note);
+                    const matchKey = parsed.isFreeSlot ? '__FREE_WINDOWS__' : parsed.code;
+                    if (matchKey === subjectPrefix) {
+                        const newStatuses = [...lesson.statuses];
+                        newStatuses[state.mySlotIndex] = newStatus;
+                        lesson.statuses = newStatuses;
+                        updates[`weeks.${state.selectedWeek}.${d.id}.${p.num}.statuses`] = newStatuses;
+                        changedCount++;
+                    }
+                });
+            });
+
+            if (changedCount === 0) {
+                showToast('Žádné odpovídající hodiny nenalezeny');
+                return;
+            }
+
+            renderAll();
+            try {
+                const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'schedules', state.roomCode);
+                await updateDoc(roomRef, updates);
+                const label = subjectPrefix === '__FREE_WINDOWS__' ? 'volných oken' : `hodin (${subjectPrefix})`;
+                showToast(`Aktualizováno ${changedCount} ${label} ✓`, 'success');
+            } catch (err) {
+                console.error('Chyba hromadné úpravy:', err);
+                showToast('Chyba při hromadném ukládání', 'error');
+            }
+        }
+
+        // HROMADNÁ ÚPRAVA: Nastaví můj stav pro celý vybraný den (buď jen volná okna, nebo všechny hodiny)
+        async function applyBulkDayStatus(onlyFreeWindows, targetStatus) {
+            if (state.mySlotIndex === null) {
+                openIdentityModal();
+                showToast('Nejprve si vyber, kdo jsi!');
+                return;
+            }
+            const activeSched = getActiveSchedule();
+            if (!currentUser || !activeSched) return;
+
+            const dayId = state.selectedDay;
+            const updates = { updatedAt: Date.now() };
+            let count = 0;
+
+            PERIODS.forEach(p => {
+                const lesson = activeSched[dayId]?.[p.num];
+                if (!lesson) return;
+                const parsed = parseBakalariCell(lesson.subject, lesson.note);
+                if (!onlyFreeWindows || parsed.isFreeSlot) {
+                    const newStatuses = [...lesson.statuses];
+                    newStatuses[state.mySlotIndex] = targetStatus;
+                    lesson.statuses = newStatuses;
+                    updates[`weeks.${state.selectedWeek}.${dayId}.${p.num}.statuses`] = newStatuses;
+                    count++;
+                }
+            });
+
+            renderAll();
+            try {
+                const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'schedules', state.roomCode);
+                await updateDoc(roomRef, updates);
+                showToast(`Upraveno ${count} hodin v tomto dni ✓`, 'success');
+            } catch (err) {
+                console.error(err);
+                showToast('Chyba při ukládání', 'error');
+            }
+        }
+
+        // HROMADNÁ ÚPRAVA: Zkopíruje moje stavy z jednoho týdne do druhého
+        async function copyMyStatusesBetweenWeeks() {
+            if (state.mySlotIndex === null) {
+                openIdentityModal();
+                showToast('Nejprve si vyber, kdo jsi!');
+                return;
+            }
+            if (!currentUser || !state.roomData?.weeks) return;
+
+            const sourceWeek = state.selectedWeek;
+            const targetWeek = sourceWeek === 'week1' ? 'week2' : 'week1';
+            const srcSched = state.roomData.weeks[sourceWeek];
+            const dstSched = state.roomData.weeks[targetWeek];
+            const updates = { updatedAt: Date.now() };
+
+            DAYS.forEach(d => {
+                PERIODS.forEach(p => {
+                    const myVal = srcSched[d.id]?.[p.num]?.statuses?.[state.mySlotIndex] || 'unknown';
+                    const newStatuses = [...(dstSched[d.id]?.[p.num]?.statuses || ['unknown', 'unknown', 'unknown', 'unknown'])];
+                    newStatuses[state.mySlotIndex] = myVal;
+                    dstSched[d.id][p.num].statuses = newStatuses;
+                    updates[`weeks.${targetWeek}.${d.id}.${p.num}.statuses`] = newStatuses;
+                });
+            });
+
+            try {
+                const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'schedules', state.roomCode);
+                await updateDoc(roomRef, updates);
+                const targetName = targetWeek === 'week1' ? 'Tento týden' : 'Příští týden';
+                showToast(`Zkopírováno do: ${targetName} ✓`, 'success');
+            } catch (err) {
+                console.error(err);
+                showToast('Chyba při kopírování týdne', 'error');
+            }
+        }
+
+        // Uložení jména člena
+        async function updateMemberName(slotIdx, newName) {
+            if (!currentUser || !state.roomData || !newName.trim()) return;
+            const trimmed = newName.trim();
+
+            const updatedMembers = [...state.roomData.members];
+            updatedMembers[slotIdx] = { ...updatedMembers[slotIdx], name: trimmed };
+            state.roomData.members = updatedMembers;
+            renderAll();
+
+            try {
+                const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'schedules', state.roomCode);
+                await updateDoc(roomRef, {
+                    members: updatedMembers,
+                    updatedAt: Date.now()
+                });
+                showToast('Jméno aktualizováno', 'success');
+            } catch (err) {
+                console.error('Chyba ukládání jména:', err);
+            }
+        }
+
+        // Vykreslení kompletního rozhraní
+        function renderAll() {
+            updateHeaderUI();
+            updateWeekSwitcherUI();
+            renderUpcomingLessonPanel();
+            renderSchedule();
+            if (!document.getElementById('modal-identity').classList.contains('hidden')) {
+                renderIdentitySlots();
+            }
+        }
+
+        function updateWeekSwitcherUI() {
+            const btn1 = document.getElementById('btn-week-1');
+            const btn2 = document.getElementById('btn-week-2');
+
+            const activeClasses = ['bg-white', 'dark:bg-slate-900', 'text-indigo-600', 'dark:text-indigo-400', 'shadow-sm'];
+            const inactiveClasses = ['text-slate-600', 'dark:text-slate-400', 'hover:text-slate-900', 'dark:hover:text-white'];
+
+            if (state.selectedWeek === 'week1') {
+                btn1.classList.add(...activeClasses);
+                btn1.classList.remove(...inactiveClasses);
+                btn2.classList.remove(...activeClasses);
+                btn2.classList.add(...inactiveClasses);
+            } else {
+                btn2.classList.add(...activeClasses);
+                btn2.classList.remove(...inactiveClasses);
+                btn1.classList.remove(...activeClasses);
+                btn1.classList.add(...inactiveClasses);
+            }
+        }
+
+        function updateHeaderUI() {
+            document.getElementById('display-room-code').textContent = state.roomCode;
+            document.getElementById('modal-current-code').textContent = state.roomCode;
+
+            const badge = document.getElementById('my-avatar-badge');
+            const label = document.getElementById('my-name-label');
+            const footerName = document.getElementById('footer-user-name');
+
+            if (state.mySlotIndex !== null && state.roomData && state.roomData.members[state.mySlotIndex]) {
+                const me = state.roomData.members[state.mySlotIndex];
+                badge.textContent = me.name.charAt(0).toUpperCase();
+                badge.className = `w-5 h-5 rounded-full ${me.color || 'bg-indigo-600'} text-white flex items-center justify-center text-[10px] font-bold`;
+                label.textContent = me.name;
+                footerName.textContent = me.name;
+            } else {
+                badge.textContent = '?';
+                badge.className = 'w-5 h-5 rounded-full bg-slate-400 text-white flex items-center justify-center text-[10px] font-bold';
+                label.textContent = 'Kdo jsi?';
+                footerName.textContent = 'Nevybráno (klepni nahoře)';
+            }
+        }
+
+        function renderDayTabs() {
+            const container = document.getElementById('day-tabs');
+            container.innerHTML = DAYS.map(day => {
+                const isActive = state.selectedDay === day.id && !state.isBakalariView;
+                return `
+                    <button data-day="${day.id}" class="day-tab-btn py-2 px-1 rounded-xl text-xs sm:text-sm font-bold transition ${
+                        isActive
+                            ? 'bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-sm'
+                            : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                    }">
+                        <span class="sm:hidden">${day.short}</span>
+                        <span class="hidden sm:inline">${day.full}</span>
+                    </button>
+                `;
+            }).join('');
+
+            container.querySelectorAll('.day-tab-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    state.isBakalariView = false;
+                    document.getElementById('bakalari-view-label').textContent = 'Mřížka Bakaláři';
+                    state.selectedDay = btn.dataset.day;
+                    renderDayTabs();
+                    renderSchedule();
+                });
+            });
+        }
+
+        // Zjištění aktuální nebo nejbližší nadcházející hodiny podle reálného času
+        function findUpcomingSlot() {
+            const now = new Date();
+            const jsDay = now.getDay(); // 0 = Ne, 1 = Po ... 5 = Pá, 6 = So
+            const currentMinutes = now.getHours() * 60 + now.getMinutes();
+
+            const parseEndMinutes = (timeStr) => {
+                const endPart = timeStr.split('–')[1]?.trim() || '23:59';
+                const [h, m] = endPart.split(':').map(Number);
+                return h * 60 + m;
+            };
+            const parseStartMinutes = (timeStr) => {
+                const startPart = timeStr.split('–')[0]?.trim() || '00:00';
+                const [h, m] = startPart.split(':').map(Number);
+                return h * 60 + m;
+            };
+
+            // Pokud je pracovní den (Po-Pá) a jsme v týdnu 1, hledáme dnešní ještě neskončenou hodinu
+            if (state.selectedWeek === 'week1' && jsDay >= 1 && jsDay <= 5) {
+                const todayObj = DAYS[jsDay - 1];
+                for (const p of PERIODS) {
+                    const startM = parseStartMinutes(p.time);
+                    const endM = parseEndMinutes(p.time);
+                    if (currentMinutes <= endM) {
+                        const isOngoing = currentMinutes >= startM && currentMinutes <= endM;
+                        return { dayObj: todayObj, periodObj: p, isOngoing, isNextWeekDay: false };
+                    }
+                }
+                // Všechny dnešní hodiny už skončily -> další pracovní den (nebo pondělí)
+                const nextDayIdx = jsDay < 5 ? jsDay : 0;
+                return { dayObj: DAYS[nextDayIdx], periodObj: PERIODS[1], isOngoing: false, isNextWeekDay: jsDay === 5 };
+            }
+
+            // Víkend nebo přepnuto na Příští týden -> ukážeme pondělí 1. hodinu
+            return { dayObj: DAYS[0], periodObj: PERIODS[1], isOngoing: false, isNextWeekDay: jsDay === 0 || jsDay === 6 };
+        }
+
+        // Vykreslení zvětšeného panelu pro nadcházející hodinu a účast na ní
+        function renderUpcomingLessonPanel() {
+            const container = document.getElementById('upcoming-lesson-content');
+            const badgeEl = document.getElementById('upcoming-badge');
+            const dayTimeEl = document.getElementById('upcoming-day-time');
+            const activeSched = getActiveSchedule();
+            if (!activeSched || !state.roomData) return;
+
+            const { dayObj, periodObj, isOngoing } = findUpcomingSlot();
+            const lesson = activeSched[dayObj.id]?.[periodObj.num] || {
+                subject: 'Volno',
+                note: '',
+                statuses: ['unknown', 'unknown', 'unknown', 'unknown'],
+                comments: ['', '', '', '']
+            };
+
+            const weekTag = state.selectedWeek === 'week2' ? 'Příští týden • ' : '';
+            badgeEl.textContent = isOngoing ? '🔴 Právě probíhá' : '⏰ Nadcházející hodina';
+            badgeEl.className = isOngoing
+                ? 'inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-extrabold uppercase tracking-wider bg-rose-600 text-white shadow-sm'
+                : 'inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-extrabold uppercase tracking-wider bg-indigo-600 text-white shadow-sm';
+            dayTimeEl.textContent = `${weekTag}${dayObj.full} • ${periodObj.num}. hodina (${periodObj.time})`;
+
+            const myStatus = state.mySlotIndex !== null ? lesson.statuses[state.mySlotIndex] : null;
+            const comments = lesson.comments || ['', '', '', ''];
+
+            container.innerHTML = `
+                <div class="space-y-3.5">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                        <div>
+                            <h2 class="text-xl sm:text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white leading-tight">
+                                ${escapeHtml(lesson.subject || 'Volná hodina')}
+                            </h2>
+                            ${lesson.note ? `<div class="mt-1 text-xs font-semibold text-amber-700 dark:text-amber-300 flex items-center gap-1"><span>💬</span><span>${escapeHtml(lesson.note)}</span></div>` : ''}
+                        </div>
+
+                        <div class="flex items-center gap-1.5 flex-wrap">
+                            <button data-up-status="free" class="upcoming-quick-btn px-3 py-1.5 rounded-xl text-xs font-extrabold border transition active:scale-95 ${
+                                myStatus === 'free'
+                                    ? 'bg-emerald-500 text-white border-emerald-600 shadow-sm'
+                                    : 'bg-white/90 dark:bg-slate-900/90 text-emerald-700 dark:text-emerald-300 border-emerald-300 dark:border-emerald-800 hover:bg-emerald-500 hover:text-white'
+                            }">✓ Volno</button>
+                            <button data-up-status="want" class="upcoming-quick-btn px-3 py-1.5 rounded-xl text-xs font-extrabold border transition active:scale-95 ${
+                                myStatus === 'want'
+                                    ? 'bg-amber-400 text-slate-950 border-amber-500 shadow-sm'
+                                    : 'bg-white/90 dark:bg-slate-900/90 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-800 hover:bg-amber-400 hover:text-slate-950'
+                            }">★ Chci být</button>
+                            <button data-up-status="blocked" class="upcoming-quick-btn px-3 py-1.5 rounded-xl text-xs font-extrabold border transition active:scale-95 ${
+                                myStatus === 'blocked'
+                                    ? 'bg-rose-500 text-white border-rose-600 shadow-sm'
+                                    : 'bg-white/90 dark:bg-slate-900/90 text-rose-700 dark:text-rose-300 border-rose-300 dark:border-rose-800 hover:bg-rose-500 hover:text-white'
+                            }">✕ Nepustí</button>
+                            <button id="btn-upcoming-comment" class="px-2.5 py-1.5 rounded-xl text-xs font-bold bg-white/90 dark:bg-slate-900/90 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 hover:border-indigo-500 transition" title="Přidat komentář k docházce">
+                                💬 Komentář
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Přehled účasti všech 4 členů na této hodině -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+                        ${state.roomData.members.map((member, idx) => {
+                            const st = lesson.statuses[idx] || 'unknown';
+                            const cfg = STATUS_CONFIG[st] || STATUS_CONFIG.unknown;
+                            const isMe = state.mySlotIndex === idx;
+                            const memberComment = comments[idx] || '';
+                            return `
+                                <div data-up-member="${idx}" class="upcoming-member-card rounded-xl border p-2.5 transition ${cfg.badgeBg} ${isMe ? 'ring-2 ring-indigo-500 ring-offset-1 dark:ring-offset-slate-900 cursor-pointer active:scale-[0.98]' : ''}">
+                                    <div class="flex items-center justify-between gap-1.5">
+                                        <div class="flex items-center gap-1.5 min-w-0">
+                                            <span class="w-5 h-5 shrink-0 rounded-full bg-black/20 flex items-center justify-center text-[10px] font-extrabold">
+                                                ${escapeHtml(member.name.charAt(0).toUpperCase())}
+                                            </span>
+                                            <span class="text-xs font-extrabold truncate">${escapeHtml(member.name)}${isMe ? ' (Já)' : ''}</span>
+                                        </div>
+                                        <span class="text-[11px] font-extrabold shrink-0">${cfg.icon} ${cfg.shortLabel}</span>
+                                    </div>
+                                    ${memberComment ? `
+                                        <div class="mt-1.5 pt-1 border-t border-black/10 dark:border-white/15 text-[11px] font-medium leading-snug break-words">
+                                            💬 „${escapeHtml(memberComment)}“
+                                        </div>
+                                    ` : ''}
+                                </div>
+                            `;
+                        }).join('')}
+                    </div>
+                </div>
+            `;
+
+            container.querySelectorAll('.upcoming-quick-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    setMyDirectStatus(dayObj.id, periodObj.num, btn.dataset.upStatus);
+                });
+            });
+
+            container.querySelectorAll('.upcoming-member-card').forEach(card => {
+                card.addEventListener('click', () => {
+                    const idx = parseInt(card.dataset.upMember, 10);
+                    if (idx === state.mySlotIndex) {
+                        toggleMemberStatus(dayObj.id, periodObj.num, idx);
+                    }
+                });
+            });
+
+            const commentBtn = document.getElementById('btn-upcoming-comment');
+            if (commentBtn) {
+                commentBtn.addEventListener('click', () => {
+                    openLessonModal(dayObj.id, periodObj.num, true);
+                });
+            }
+        }
+
+        // Pomocná funkce pro rozparsování textu předmětu ve stylu Bakalářů např. "IJA (KOT • 309)"
+        function parseBakalariCell(subjectStr, noteStr) {
+            if (!subjectStr) return { code: '', teacher: '', room: '', group: noteStr || '', isFreeSlot: true };
+            const lower = subjectStr.toLowerCase();
+            if (lower.includes('volno') || lower.includes('volná') || lower.includes('oběd')) {
+                return { code: subjectStr, teacher: '', room: '', group: noteStr || '', isFreeSlot: true };
+            }
+            const match = subjectStr.match(/^([^\(]+)\(([^•]+)\s*•\s*([^\)]+)\)/);
+            if (match) {
+                return {
+                    code: match[1].trim(),
+                    teacher: match[2].trim(),
+                    room: match[3].trim(),
+                    group: noteStr || '',
+                    isFreeSlot: false
+                };
+            }
+            return { code: subjectStr, teacher: '', room: '', group: noteStr || '', isFreeSlot: false };
+        }
+
+        // Vykreslení tabulky přesně ve stylu Bakalářů (Po-Pá × 0-10 hodina)
+        function renderBakalariGrid(container) {
+            const activeSched = getActiveSchedule();
+            container.className = 'animate-card bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden';
+
+            const headerCols = PERIODS.map(p => `
+                <th class="min-w-[82px] sm:min-w-[92px] border-b border-r border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/90 px-1 py-2 text-center">
+                    <div class="text-xs font-extrabold text-slate-800 dark:text-slate-100">${p.num}</div>
+                    <div class="text-[9px] font-medium text-slate-400 tracking-tighter whitespace-nowrap">${p.time.replace(' – ', '  ')}</div>
+                </th>
+            `).join('');
+
+            const bodyRows = DAYS.map(day => {
+                const cells = PERIODS.map(period => {
+                    const lesson = activeSched[day.id]?.[period.num] || {
+                        subject: 'Volno',
+                        note: '',
+                        statuses: ['unknown', 'unknown', 'unknown', 'unknown'],
+                        comments: ['', '', '', '']
+                    };
+                    const memberComments = lesson.comments || ['', '', '', ''];
+
+                    const freeCount = lesson.statuses.filter(s => s === 'free').length;
+                    const isAllFree = freeCount === 4;
+                    const parsed = parseBakalariCell(lesson.subject, lesson.note);
+
+                    if (state.filterOnlyCommonFree && !isAllFree) {
+                        return `<td class="border-b border-r border-slate-200 dark:border-slate-800 p-1 bg-slate-50/40 dark:bg-slate-950/40"></td>`;
+                    }
+
+                    const cellBg = isAllFree
+                        ? 'bg-emerald-100/90 dark:bg-emerald-950/60 border-emerald-400 dark:border-emerald-600 ring-1 ring-emerald-500'
+                        : parsed.isFreeSlot
+                            ? 'bg-slate-50/60 dark:bg-slate-900/40 border-dashed border-slate-200 dark:border-slate-800'
+                            : 'bg-[#eef4f8] dark:bg-slate-800/90 border-slate-300/80 dark:border-slate-700';
+
+                    const memberDots = state.roomData.members.map((m, idx) => {
+                        const st = lesson.statuses[idx] || 'unknown';
+                        const cfg = STATUS_CONFIG[st] || STATUS_CONFIG.unknown;
+                        const isMe = state.mySlotIndex === idx;
+                        return `
+                            <span title="${escapeHtml(m.name)}: ${cfg.label}"
+                                class="inline-flex items-center justify-center w-4 h-4 rounded text-[8px] font-extrabold ${cfg.badgeBg} ${isMe ? 'ring-1 ring-indigo-600 dark:ring-white' : ''}">
+                                ${escapeHtml(m.name.charAt(0).toUpperCase())}
+                            </span>
+                        `;
+                    }).join('');
+
+                    return `
+                        <td class="border-b border-r border-slate-200 dark:border-slate-800 p-1 align-top">
+                            <div data-grid-day="${day.id}" data-grid-period="${period.num}"
+                                class="bakalari-cell cursor-pointer rounded-lg border p-1.5 min-h-[76px] flex flex-col justify-between transition hover:brightness-95 active:scale-[0.98] ${cellBg}">
+                                <!-- Horní řádek: Poznámka a učebna -->
+                                <div class="flex items-center justify-between gap-1 text-[9px] font-semibold text-slate-500 dark:text-slate-400 leading-none">
+                                    <span class="truncate max-w-[44px]">${lesson.note ? '💬' : ''}</span>
+                                    <span class="font-bold text-slate-600 dark:text-slate-300">${escapeHtml(parsed.room)}</span>
+                                </div>
+
+                                <!-- Střed: Zkratka předmětu a učitel -->
+                                <div class="text-center my-1">
+                                    <div class="${parsed.isFreeSlot ? 'text-[10px] font-medium text-slate-400 dark:text-slate-500' : 'text-sm font-extrabold text-slate-800 dark:text-slate-100'} leading-tight">
+                                        ${escapeHtml(parsed.code)}
+                                    </div>
+                                    ${parsed.teacher ? `<div class="text-[9px] font-semibold text-slate-500 dark:text-slate-400 uppercase mt-0.5">${escapeHtml(parsed.teacher)}</div>` : ''}
+                                </div>
+
+                                <!-- Spodní řádek: Účast všech 4 spolužáků -->
+                                <div class="flex items-center justify-center gap-0.5 pt-0.5">
+                                    ${memberDots}
+                                </div>
+                            </div>
+                        </td>
+                    `;
+                }).join('');
+
+                return `
+                    <tr>
+                        <th class="sticky left-0 z-10 bg-white dark:bg-slate-900 border-b border-r border-slate-200 dark:border-slate-800 px-2.5 py-2 text-xs font-extrabold text-slate-700 dark:text-slate-200 text-center shadow-[2px_0_5px_-2px_rgba(0,0,0,0.06)]">
+                            ${day.short}
+                        </th>
+                        ${cells}
+                    </tr>
+                `;
+            }).join('');
+            const weekTitle = state.selectedWeek === 'week1' ? 'Tento týden' : 'Příští týden';
+            container.innerHTML = `
+                <div class="bg-[#009fe3] text-white px-4 py-2.5 flex items-center justify-between text-xs font-bold">
+                    <div class="flex items-center gap-2">
+                        <span>Stálý rozvrh 4.A (${weekTitle}) • Přehled účasti</span>
+                    </div>
+                    <span class="text-[11px] font-normal opacity-90">Klepnutím na buňku přepneš svůj stav</span>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full border-collapse text-left">
+                        <thead>
+                            <tr>
+                                <th class="sticky left-0 z-10 bg-slate-50 dark:bg-slate-900 border-b border-r border-slate-200 dark:border-slate-800 px-2 py-2 text-[10px] font-bold text-slate-400 text-center">Den</th>
+                                ${headerCols}
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${bodyRows}
+                        </tbody>
+                    </table>
+                </div>
+            `;
+
+            container.querySelectorAll('.bakalari-cell').forEach(cell => {
+                cell.addEventListener('click', () => {
+                    const d = cell.dataset.gridDay;
+                    const p = parseInt(cell.dataset.gridPeriod, 10);
+                    if (state.isEditMode) {
+                        openLessonModal(d, p);
+                    } else if (state.mySlotIndex !== null) {
+                        toggleMemberStatus(d, p, state.mySlotIndex);
+                    } else {
+                        openIdentityModal();
+                        showToast('Nejprve si vyber, kdo jsi!');
+                    }
+                });
+            });
+        }
+
+        // Vykreslení karet vyučovacích hodin
+        function renderSchedule() {
+            const container = document.getElementById('schedule-container');
+            const activeSched = getActiveSchedule();
+            if (!activeSched) {
+                container.innerHTML = `<div class="text-center py-12 text-slate-400 text-sm">Načítám sdílený rozvrh...</div>`;
+                return;
+            }
+
+            if (state.isBakalariView) {
+                renderBakalariGrid(container);
+                return;
+            }
+
+            const daysToRender = DAYS.filter(d => d.id === state.selectedDay);
+            container.className = 'space-y-3 animate-card';
+
+            container.innerHTML = daysToRender.map(day => {
+                const periodsHtml = PERIODS.map(period => {
+                    const lesson = activeSched[day.id]?.[period.num] || {
+                        subject: 'Volno',
+                        note: '',
+                        statuses: ['unknown', 'unknown', 'unknown', 'unknown'],
+                        comments: ['', '', '', '']
+                    };
+                    const memberComments = lesson.comments || ['', '', '', ''];
+
+                    const freeCount = lesson.statuses.filter(s => s === 'free').length;
+                    const blockedCount = lesson.statuses.filter(s => s === 'blocked').length;
+                    const isAllFree = freeCount === 4;
+                    const isMajorityFree = freeCount === 3 && blockedCount === 0;
+
+                    if (state.filterOnlyCommonFree && !isAllFree) {
+                        return '';
+                    }
+
+                    const isBeforeOrAfterSchool = period.num === 0 || (lesson.subject && (lesson.subject.toLowerCase().includes('před školou') || lesson.subject.toLowerCase().includes('po škole')));
+
+                    const cardBorder = isAllFree
+                        ? 'border-2 border-emerald-500 all-free-glow bg-emerald-50/40 dark:bg-emerald-950/20'
+                        : isMajorityFree
+                            ? 'border border-emerald-400/50 bg-white dark:bg-slate-900'
+                            : isBeforeOrAfterSchool
+                                ? 'border border-dashed border-slate-300 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/60'
+                                : 'border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900';
+
+                    const myStatus = state.mySlotIndex !== null ? lesson.statuses[state.mySlotIndex] : null;
+
+                    return `
+                        <div id="lesson-card-${day.id}-${period.num}" class="${cardBorder} rounded-2xl p-3.5 shadow-sm transition-all">
+                            <!-- Horní řádek: Číslo hodiny, čas, předmět a tlačítko úpravy -->
+                            <div class="flex items-start justify-between gap-2 mb-2.5">
+                                <div class="flex items-center gap-2.5 min-w-0">
+                                    <div class="w-9 h-9 shrink-0 rounded-xl ${isAllFree ? 'bg-emerald-500 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200'} flex flex-col items-center justify-center font-extrabold text-sm leading-none">
+                                        <span>${period.num}.</span>
+                                        <span class="text-[9px] font-medium opacity-75 mt-0.5">hod</span>
+                                    </div>
+                                    <div class="min-w-0">
+                                        <div class="flex items-center gap-2 flex-wrap">
+                                            <h3 class="font-bold text-sm sm:text-base truncate ${!lesson.subject || isBeforeOrAfterSchool ? 'text-slate-500 dark:text-slate-400 font-semibold' : ''}">
+                                                ${escapeHtml(lesson.subject || 'Volná hodina')}
+                                            </h3>
+                                            ${isAllFree ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-500 text-white shadow-sm">Všichni volno! 🎉</span>` : ''}
+                                        </div>
+                                        <div class="text-[11px] text-slate-400 dark:text-slate-500 font-medium">
+                                            ${period.time}
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- Rychlá volba pro MĚ + Úprava předmětu -->
+                                <div class="flex items-center gap-1 shrink-0 flex-wrap justify-end">
+                                    <button data-quick-day="${day.id}" data-quick-period="${period.num}" data-quick-status="free"
+                                        class="quick-my-btn px-2 py-1.5 rounded-xl text-[11px] sm:text-xs font-bold border transition active:scale-95 ${
+                                            myStatus === 'free'
+                                                ? 'bg-emerald-500 text-white border-emerald-600 shadow-sm'
+                                                : 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/60 hover:bg-emerald-100'
+                                        }" title="Volno / Můžu">
+                                        Volno
+                                    </button>
+                                    <button data-quick-day="${day.id}" data-quick-period="${period.num}" data-quick-status="want"
+                                        class="quick-my-btn px-2 py-1.5 rounded-xl text-[11px] sm:text-xs font-bold border transition active:scale-95 ${
+                                            myStatus === 'want'
+                                                ? 'bg-amber-400 text-slate-950 border-amber-500 shadow-sm'
+                                                : 'bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-800/60 hover:bg-amber-100'
+                                        }" title="Chci být na hodině">
+                                        Chci být
+                                    </button>
+                                    <button data-quick-day="${day.id}" data-quick-period="${period.num}" data-quick-status="blocked"
+                                        class="quick-my-btn px-2 py-1.5 rounded-xl text-[11px] sm:text-xs font-bold border transition active:scale-95 ${
+                                            myStatus === 'blocked'
+                                                ? 'bg-rose-500 text-white border-rose-600 shadow-sm'
+                                                : 'bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800/60 hover:bg-rose-100'
+                                        }" title="Profesor mě nepustí">
+                                        Nepustí
+                                    </button>
+
+                                    <button data-edit-day="${day.id}" data-edit-period="${period.num}"
+                                        class="edit-lesson-btn flex items-center gap-1 px-2 py-1.5 rounded-xl text-xs font-semibold text-slate-500 dark:text-slate-400 hover:text-indigo-600 hover:bg-slate-100 dark:hover:bg-slate-800 transition" title="Okomentovat docházku nebo upravit předmět">
+                                        <span>💬</span>
+                                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"></path></svg>
+                                    </button>
+                                </div>
+                            </div>
+
+                            <!-- Poznámka k hodině (pokud existuje) -->
+                            ${lesson.note ? `
+                                <div class="mb-2.5 px-2.5 py-1.5 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200/70 dark:border-amber-800/40 text-xs text-amber-800 dark:text-amber-300 flex items-center gap-1.5">
+                                    <span>📌</span>
+                                    <span>${escapeHtml(lesson.note)}</span>
+                                </div>
+                            ` : ''}
+
+                            <!-- 4 spolužáci (interaktivní jen vlastní slot, ostatní zamčení + osobní komentáře) -->
+                            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                                ${state.roomData.members.map((member, idx) => {
+                                    const st = lesson.statuses[idx] || 'unknown';
+                                    const cfg = STATUS_CONFIG[st] || STATUS_CONFIG.unknown;
+                                    const isMe = state.mySlotIndex === idx;
+                                    const mComment = memberComments[idx] || '';
+                                    return `
+                                        <div class="flex flex-col rounded-xl border overflow-hidden transition ${cfg.badgeBg} ${
+                                            isMe
+                                                ? 'ring-2 ring-indigo-500 ring-offset-1 dark:ring-offset-slate-900'
+                                                : 'opacity-90'
+                                        }">
+                                            <button data-toggle-day="${day.id}" data-toggle-period="${period.num}" data-member-idx="${idx}"
+                                                title="${isMe ? 'Klepnutím změníš svůj stav' : `${escapeHtml(member.name)} (pouze pro čtení)`}"
+                                                class="member-status-btn w-full flex items-center justify-between gap-1.5 px-2.5 py-2 text-left ${isMe ? 'active:scale-95 cursor-pointer' : 'cursor-not-allowed'}">
+                                                <div class="flex items-center gap-1.5 min-w-0">
+                                                    <span class="w-4 h-4 shrink-0 rounded-full bg-black/20 flex items-center justify-center text-[9px] font-extrabold">
+                                                        ${escapeHtml(member.name.charAt(0).toUpperCase())}
+                                                    </span>
+                                                    <div class="min-w-0">
+                                                        <div class="text-xs font-bold truncate leading-tight">${escapeHtml(member.name)}${isMe ? ' (Já)' : ''}</div>
+                                                        <div class="text-[10px] opacity-85 truncate leading-tight">${cfg.shortLabel}</div>
+                                                    </div>
+                                                </div>
+                                                <span class="text-xs font-extrabold shrink-0 opacity-95">
+                                                    ${isMe ? cfg.icon : `<span class="opacity-70 text-[10px]">🔒</span>`}
+                                                </span>
+                                            </button>
+                                            ${mComment ? `
+                                                <div class="px-2.5 py-1 bg-black/10 dark:bg-black/25 text-[10px] font-medium leading-tight break-words border-t border-black/10">
+                                                    💬 ${escapeHtml(mComment)}
+                                                </div>
+                                            ` : isMe ? `
+                                                <button data-comment-day="${day.id}" data-comment-period="${period.num}"
+                                                    class="add-my-comment-btn w-full px-2.5 py-1 bg-black/5 hover:bg-black/10 text-[10px] font-semibold text-left opacity-80 hover:opacity-100 border-t border-black/10 transition">
+                                                    + přidat důvod / vzkaz
+                                                </button>
+                                            ` : ''}
+                                        </div>
+                                    `;
+                                }).join('')}
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+
+                return `
+                    <div class="space-y-2.5">
+                        ${periodsHtml || `<div class="text-center py-8 text-xs text-slate-400 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800">Žádné hodiny neodpovídají filtru.</div>`}
+                    </div>
+                `;
+            }).join('');
+
+            // Připojení posluchačů událostí
+            container.querySelectorAll('.member-status-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    toggleMemberStatus(btn.dataset.toggleDay, parseInt(btn.dataset.togglePeriod, 10), parseInt(btn.dataset.memberIdx, 10));
+                });
+            });
+
+            container.querySelectorAll('.quick-my-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    setMyDirectStatus(btn.dataset.quickDay, parseInt(btn.dataset.quickPeriod, 10), btn.dataset.quickStatus);
+                });
+            });
+
+            container.querySelectorAll('.edit-lesson-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    openLessonModal(btn.dataset.editDay, parseInt(btn.dataset.editPeriod, 10), false);
+                });
+            });
+
+            container.querySelectorAll('.add-my-comment-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    openLessonModal(btn.dataset.commentDay, parseInt(btn.dataset.commentPeriod, 10), true);
+                });
+            });
+        }
+
+        // Modální okno: Výběr identity
+        function openIdentityModal() {
+            document.getElementById('modal-identity').classList.remove('hidden');
+            renderIdentitySlots();
+        }
+
+        function renderIdentitySlots() {
+            if (!state.roomData) return;
+            const list = document.getElementById('slots-list');
+            const nameInput = document.getElementById('input-member-name');
+
+            if (state.mySlotIndex !== null && state.roomData.members[state.mySlotIndex]) {
+                nameInput.value = state.roomData.members[state.mySlotIndex].name;
+            } else {
+                nameInput.value = '';
+            }
+
+            list.innerHTML = state.roomData.members.map((m, idx) => {
+                const selected = state.mySlotIndex === idx;
+                return `
+                    <button data-slot-idx="${idx}" class="select-slot-btn w-full flex items-center justify-between p-3 rounded-2xl border transition ${
+                        selected
+                            ? 'border-indigo-600 bg-indigo-50/70 dark:bg-indigo-950/40'
+                            : 'border-slate-200 dark:border-slate-800 hover:border-indigo-400'
+                    }">
+                        <div class="flex items-center gap-3">
+                            <span class="w-8 h-8 rounded-full ${m.color || MEMBER_COLORS[idx]} text-white font-bold flex items-center justify-center text-sm">
+                                ${escapeHtml(m.name.charAt(0).toUpperCase())}
+                            </span>
+                            <div class="text-left">
+                                <div class="font-bold text-sm">${escapeHtml(m.name)}</div>
+                                <div class="text-[11px] text-slate-400">Slot #${idx + 1}</div>
+                            </div>
+                        </div>
+                        <span class="text-xs font-bold ${selected ? 'text-indigo-600 dark:text-indigo-400' : 'text-slate-400'}">
+                            ${selected ? 'To jsem já ✓' : 'Vybrat'}
+                        </span>
+                    </button>
+                `;
+            }).join('');
+
+            list.querySelectorAll('.select-slot-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const idx = parseInt(btn.dataset.slotIdx, 10);
+                    state.mySlotIndex = idx;
+                    try {
+                        localStorage.setItem(`kmv_slot_${state.roomCode}`, String(idx));
+                    } catch (e) {}
+                    renderAll();
+                });
+            });
+        }
+
+        // Modální okno: Úprava hodiny a vlastního komentáře
+        function openLessonModal(dayId, periodNum, focusComment = false) {
+            const activeSched = getActiveSchedule();
+            if (!activeSched) return;
+            state.editingLesson = { dayId, periodNum };
+            const dayObj = DAYS.find(d => d.id === dayId);
+            const periodObj = PERIODS.find(p => p.num === periodNum);
+            const lesson = activeSched[dayId][periodNum];
+            const parsed = parseBakalariCell(lesson.subject, lesson.note);
+            const comments = lesson.comments || ['', '', '', ''];
+
+            document.getElementById('modal-lesson-title').textContent = `Úprava ${periodNum}. hodiny`;
+            document.getElementById('modal-lesson-subtitle').textContent = `${dayObj.full} • ${periodObj.time}`;
+            document.getElementById('input-lesson-subject').value = lesson.subject || '';
+            document.getElementById('input-lesson-note').value = lesson.note || '';
+
+            const myCommentInput = document.getElementById('input-my-attendance-comment');
+            const myCommentName = document.getElementById('modal-my-comment-name');
+            if (state.mySlotIndex !== null && state.roomData?.members?.[state.mySlotIndex]) {
+                myCommentName.textContent = state.roomData.members[state.mySlotIndex].name;
+                myCommentInput.disabled = false;
+                myCommentInput.value = comments[state.mySlotIndex] || '';
+            } else {
+                myCommentName.textContent = 'nejprve vyber, kdo jsi';
+                myCommentInput.disabled = true;
+                myCommentInput.value = '';
+            }
+
+            const bulkBox = document.getElementById('lesson-bulk-subject-box');
+            const badge = document.getElementById('bulk-subject-code-badge');
+            if (parsed.isFreeSlot) {
+                bulkBox.dataset.targetSubject = '__FREE_WINDOWS__';
+                badge.textContent = 'Volná okna';
+            } else {
+                bulkBox.dataset.targetSubject = parsed.code;
+                badge.textContent = parsed.code;
+            }
+
+            document.getElementById('modal-lesson').classList.remove('hidden');
+            if (focusComment && !myCommentInput.disabled) {
+                myCommentInput.focus();
+            } else {
+                document.getElementById('input-lesson-subject').focus();
+            }
+        }
+
+        // Modální okno: Quality of Life – Hromadné úpravy
+        function openBulkModal() {
+            const activeSched = getActiveSchedule();
+            if (!activeSched) return;
+
+            const select = document.getElementById('select-bulk-subject');
+            const subjectCounts = new Map();
+
+            DAYS.forEach(d => {
+                PERIODS.forEach(p => {
+                    const lesson = activeSched[d.id]?.[p.num];
+                    if (!lesson) return;
+                    const parsed = parseBakalariCell(lesson.subject, lesson.note);
+                    const key = parsed.isFreeSlot ? '__FREE_WINDOWS__' : parsed.code;
+                    subjectCounts.set(key, (subjectCounts.get(key) || 0) + 1);
+                });
+            });
+
+            const optionsHtml = [];
+            subjectCounts.forEach((count, key) => {
+                if (key === '__FREE_WINDOWS__') {
+                    optionsHtml.push(`<option value="__FREE_WINDOWS__">🌿 Všechna volná okna / po škole (${count}×)</option>`);
+                } else {
+                    optionsHtml.push(`<option value="${escapeHtml(key)}">📘 Předmět: ${escapeHtml(key)} (${count}× v týdnu)</option>`);
+                }
+            });
+            select.innerHTML = optionsHtml.join('');
+
+            const currentDayObj = DAYS.find(d => d.id === state.selectedDay);
+            document.getElementById('qol-current-day-name').textContent = currentDayObj ? currentDayObj.full : 'Vybraný den';
+
+            const copyLabel = state.selectedWeek === 'week1'
+                ? 'Zkopírovat moje stavy: Tento týden → Příští týden'
+                : 'Zkopírovat moje stavy: Příští týden → Tento týden';
+            document.getElementById('qol-copy-week-label').textContent = copyLabel;
+
+            document.getElementById('modal-bulk').classList.remove('hidden');
+        }
+
+        // Kopírování textu do schránky (bezpečné pro iframe)
+        function getShareableText() {
+            if (window.location.protocol === 'blob:') {
+                return `Připoj se k našemu rozvrhu v aplikaci KdyMámeVolno! Kód místnosti: ${state.roomCode}`;
+            }
+            const url = new URL(window.location.href);
+            url.searchParams.set('room', state.roomCode);
+            return url.toString();
+        }
+
+        function copyToClipboard(text) {
+            const textarea = document.createElement('textarea');
+            textarea.value = text;
+            textarea.style.position = 'fixed';
+            textarea.style.opacity = '0';
+            document.body.appendChild(textarea);
+            textarea.select();
+            try {
+                document.execCommand('copy');
+                showToast('Zkopírováno do schránky! 📋', 'success');
+            } catch (err) {
+                showToast('Nepodařilo se zkopírovat', 'error');
+            }
+            document.body.removeChild(textarea);
+        }
+
+        function escapeHtml(str) {
+            if (!str) return '';
+            return str.replace(/[&<>"']/g, m => ({
+                '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+            }[m]));
+        }
+
+        // Připojení hlavních UI ovládacích prvků
+        document.getElementById('btn-identity-modal').addEventListener('click', openIdentityModal);
+        document.getElementById('close-identity-modal').addEventListener('click', () => {
+            document.getElementById('modal-identity').classList.add('hidden');
+        });
+
+        document.getElementById('btn-save-member-name').addEventListener('click', () => {
+            if (state.mySlotIndex === null) {
+                showToast('Nejprve klikni na jeden ze 4 slotů nahoře');
+                return;
+            }
+            const val = document.getElementById('input-member-name').value;
+            if (val.trim()) {
+                updateMemberName(state.mySlotIndex, val);
+                document.getElementById('modal-identity').classList.add('hidden');
+            }
+        });
+
+        document.getElementById('btn-room-modal').addEventListener('click', () => {
+            document.getElementById('modal-room').classList.remove('hidden');
+        });
+        document.getElementById('close-room-modal').addEventListener('click', () => {
+            document.getElementById('modal-room').classList.add('hidden');
+        });
+
+        document.getElementById('btn-copy-room-url').addEventListener('click', () => {
+            copyToClipboard(getShareableText());
+        });
+
+        document.getElementById('btn-share-link').addEventListener('click', () => {
+            copyToClipboard(getShareableText());
+        });
+
+        document.getElementById('btn-join-room').addEventListener('click', () => {
+            const raw = document.getElementById('input-room-code').value.trim().toUpperCase().replace(/[^A-Z0-9-]/g, '');
+            if (!raw) {
+                showToast('Zadej platný kód místnosti');
+                return;
+            }
+            document.getElementById('modal-room').classList.add('hidden');
+            document.getElementById('input-room-code').value = '';
+            const savedSlot = localStorage.getItem(`kmv_slot_${raw}`);
+            state.mySlotIndex = savedSlot !== null ? parseInt(savedSlot, 10) : null;
+            subscribeToRoom(raw);
+            showToast(`Připojeno k místnosti ${raw}`, 'success');
+        });
+
+        document.getElementById('btn-new-random-room').addEventListener('click', () => {
+            const randomCode = '4A-' + Math.random().toString(36).substring(2, 6).toUpperCase();
+            document.getElementById('modal-room').classList.add('hidden');
+            state.mySlotIndex = 0;
+            localStorage.setItem(`kmv_slot_${randomCode}`, '0');
+            subscribeToRoom(randomCode);
+            showToast(`Vytvořena nová místnost ${randomCode}`, 'success');
+        });
+
+        document.getElementById('btn-reset-bakalari').addEventListener('click', async () => {
+            if (!currentUser || !db) return;
+            const freshWeeks = {
+                week1: buildScheduleTemplate(),
+                week2: buildScheduleTemplate()
+            };
+            try {
+                const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'schedules', state.roomCode);
+                await updateDoc(roomRef, {
+                    members: getDefaultMembers(),
+                    weeks: freshWeeks,
+                    updatedAt: Date.now()
+                });
+                document.getElementById('modal-room').classList.add('hidden');
+                showToast('Rozvrh 4.A a jména členů byly obnoveny!', 'success');
+            } catch (err) {
+                console.error(err);
+                showToast('Chyba při nahrávání rozvrhu', 'error');
+            }
+        });
+
+        // Přepínač Tento týden / Příští týden
+        document.querySelectorAll('.week-switch-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                if (state.selectedWeek === btn.dataset.week) return;
+                state.selectedWeek = btn.dataset.week;
+                renderAll();
+            });
+        });
+
+        // Hromadné úpravy (QoL)
+        document.getElementById('btn-bulk-modal').addEventListener('click', openBulkModal);
+        document.getElementById('close-bulk-modal').addEventListener('click', () => {
+            document.getElementById('modal-bulk').classList.add('hidden');
+        });
+
+        document.querySelectorAll('.qol-subject-apply').forEach(btn => {
+            btn.addEventListener('click', async () => {
+                const subjKey = document.getElementById('select-bulk-subject').value;
+                const status = btn.dataset.qolSubj;
+                await applyBulkSubjectStatus(subjKey, status);
+                document.getElementById('modal-bulk').classList.add('hidden');
+            });
+        });
+
+        document.querySelectorAll('.bulk-subject-btn').forEach(btn => {
+            btn.addEventListener('click', async () => {
+                const subjKey = document.getElementById('lesson-bulk-subject-box').dataset.targetSubject;
+                const status = btn.dataset.bulkSubjStatus;
+                await applyBulkSubjectStatus(subjKey, status);
+                document.getElementById('modal-lesson').classList.add('hidden');
+            });
+        });
+
+        document.getElementById('btn-qol-day-free-windows').addEventListener('click', async () => {
+            await applyBulkDayStatus(true, 'free');
+            document.getElementById('modal-bulk').classList.add('hidden');
+        });
+
+        document.getElementById('btn-qol-day-all-free').addEventListener('click', async () => {
+            await applyBulkDayStatus(false, 'free');
+            document.getElementById('modal-bulk').classList.add('hidden');
+        });
+
+        document.getElementById('btn-qol-copy-week').addEventListener('click', async () => {
+            await copyMyStatusesBetweenWeeks();
+            document.getElementById('modal-bulk').classList.add('hidden');
+        });
+
+        document.getElementById('close-lesson-modal').addEventListener('click', () => {
+            document.getElementById('modal-lesson').classList.add('hidden');
+        });
+
+        document.getElementById('btn-save-lesson').addEventListener('click', () => {
+            if (!state.editingLesson) return;
+            const subj = document.getElementById('input-lesson-subject').value.trim();
+            const note = document.getElementById('input-lesson-note').value.trim();
+            const myComment = document.getElementById('input-my-attendance-comment').value.trim();
+            saveLessonDetails(state.editingLesson.dayId, state.editingLesson.periodNum, subj, note, myComment);
+            document.getElementById('modal-lesson').classList.add('hidden');
+        });
+
+        document.getElementById('btn-theme-toggle').addEventListener('click', () => {
+            const isDark = document.documentElement.classList.toggle('dark');
+            localStorage.setItem('kmv_theme', isDark ? 'dark' : 'light');
+        });
+
+        document.getElementById('btn-filter-free').addEventListener('click', (e) => {
+            state.filterOnlyCommonFree = !state.filterOnlyCommonFree;
+            e.target.classList.toggle('bg-emerald-500', state.filterOnlyCommonFree);
+            e.target.classList.toggle('text-white', state.filterOnlyCommonFree);
+            renderSchedule();
+        });
+
+        document.getElementById('btn-toggle-bakalari-grid').addEventListener('click', () => {
+            state.isBakalariView = !state.isBakalariView;
+            document.getElementById('bakalari-view-label').textContent = state.isBakalariView ? 'Denní přehled' : 'Mřížka Bakaláři';
+            renderDayTabs();
+            renderSchedule();
+        });
+
+        document.getElementById('btn-edit-mode').addEventListener('click', () => {
+            state.isEditMode = !state.isEditMode;
+            document.getElementById('edit-mode-label').textContent = state.isEditMode ? 'Hotovo' : 'Upravit předměty';
+            renderSchedule();
+            if (state.isEditMode) {
+                showToast('Klepni na tužku u libovolné hodiny pro úpravu');
+            }
+        });
+
+        // Inicializace aplikace a přihlášení do Firebase
+        async function initApp() {
+            loadUserPreferences();
+
+            // Automatické zvolení aktuálního dne v týdnu (Po-Pá)
+            const todayIdx = new Date().getDay();
+            if (todayIdx >= 1 && todayIdx <= 5) {
+                state.selectedDay = DAYS[todayIdx - 1].id;
+            }
+
+            renderDayTabs();
+
+            if (!firebaseConfig) {
+                document.getElementById('connection-dot').className = 'w-2 h-2 rounded-full bg-rose-500';
+                showToast('Chybí konfigurace databáze', 'error');
+                return;
+            }
+
+            try {
+                app = initializeApp(firebaseConfig);
+                auth = getAuth(app);
+                db = getFirestore(app);
+
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    await signInWithCustomToken(auth, __initial_auth_token);
+                } else {
+                    await signInAnonymously(auth);
+                }
+
+                onAuthStateChanged(auth, (user) => {
+                    if (user) {
+                        currentUser = user;
+                        document.getElementById('connection-dot').className = 'w-2 h-2 rounded-full bg-emerald-500';
+                        subscribeToRoom(state.roomCode);
+                    }
+                });
+            } catch (err) {
+                console.error('Chyba inicializace Firebase:', err);
+                document.getElementById('connection-dot').className = 'w-2 h-2 rounded-full bg-rose-500';
+                showToast('Nepodařilo se připojit k serveru', 'error');
+            }
+        }
+
+        // Spuštění aplikace po načtení okna
+        window.addEventListener('load', initApp);
+    </script>
+</body>
+</html>
