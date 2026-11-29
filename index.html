@@ -64,9 +64,31 @@
             backdrop-filter: blur(12px);
             -webkit-backdrop-filter: blur(12px);
         }
+        /* Hover efekt a zvětšený náhled profilovky */
+        .avatar-hover-wrap {
+            position: relative;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.2s ease;
+        }
+        .avatar-hover-wrap:hover,
+        .group:hover .avatar-hover-wrap {
+            transform: scale(1.22);
+            z-index: 30;
+            box-shadow: 0 6px 16px -2px rgba(0, 0, 0, 0.35);
+        }
     </style>
 </head>
 <body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 font-sans min-h-screen flex flex-col transition-colors duration-200">
+
+    <!-- Plovoucí zvětšený náhled profilovky při najetí myší -->
+    <div id="avatar-preview-tooltip" class="fixed z-[100] pointer-events-none hidden flex-col items-center bg-white/95 dark:bg-slate-900/95 glass-panel border border-slate-200 dark:border-slate-700 rounded-2xl p-2.5 shadow-2xl transition-opacity duration-150">
+        <div class="w-24 h-24 rounded-xl overflow-hidden bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center justify-center">
+            <img id="avatar-preview-img" src="" alt="Náhled profilovky" class="w-full h-full object-cover">
+        </div>
+        <span id="avatar-preview-name" class="mt-1.5 text-xs font-extrabold text-slate-800 dark:text-slate-100 max-w-[110px] truncate"></span>
+    </div>
 
     <!-- Horní lišta -->
     <header class="sticky top-0 z-30 bg-white/90 dark:bg-slate-900/90 glass-panel border-b border-slate-200 dark:border-slate-800 px-4 py-3">
@@ -90,8 +112,8 @@
 
             <div class="flex items-center gap-2">
                 <!-- Výběr vlastní identity -->
-                <button id="btn-identity-modal" class="flex items-center gap-1.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 px-2.5 py-1.5 rounded-xl text-xs sm:text-sm font-semibold transition">
-                    <span id="my-avatar-badge" class="w-5 h-5 rounded-full bg-indigo-600 text-white flex items-center justify-center text-[10px] font-bold overflow-hidden">?</span>
+                <button id="btn-identity-modal" class="group flex items-center gap-1.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 px-2.5 py-1.5 rounded-xl text-xs sm:text-sm font-semibold transition">
+                    <span id="my-avatar-badge" class="avatar-hover-wrap w-6 h-6 rounded-full bg-indigo-600 text-white flex items-center justify-center text-[10px] font-bold overflow-hidden">?</span>
                     <span id="my-name-label" class="max-w-[80px] sm:max-w-[120px] truncate">Kdo jsi?</span>
                 </button>
 
@@ -570,23 +592,23 @@
                 { name: 'Racek (pedagog)', color: MEMBER_COLORS[3], avatar: 'https://raw.githubusercontent.com/Bratri-v-lihu/rozvrh/main/skuby.jpg' }
             ];
         }
-
-        // Pomocná funkce pro vykreslení profilového obrázku (skuby.jpg pro Racka) nebo iniciály
-        function renderMemberAvatar(member, idx, sizeClasses = 'w-5 h-5 text-[10px]') {
+        // Pomocná funkce pro vykreslení profilového obrázku (skuby.jpg pro Racka) nebo iniciály s hover náhledem
+        function renderMemberAvatar(member, idx, sizeClasses = 'w-6 h-6 text-[10px]') {
             const name = member?.name || '?';
             const initial = escapeHtml(name.charAt(0).toUpperCase());
             const defaultRacekAvatar = 'https://raw.githubusercontent.com/Bratri-v-lihu/rozvrh/main/skuby.jpg';
             const avatarUrl = (member?.avatar && member.avatar !== 'skuby.jpg') ? member.avatar : (idx === 3 || name.toLowerCase().includes('racek') ? defaultRacekAvatar : '');
             if (avatarUrl) {
                 return `
-                    <span class="${sizeClasses} shrink-0 rounded-full overflow-hidden bg-rose-600 text-white flex items-center justify-center font-extrabold relative shadow-xs">
+                    <span data-avatar-src="${escapeHtml(avatarUrl)}" data-avatar-name="${escapeHtml(name)}"
+                        class="avatar-hover-trigger avatar-hover-wrap ${sizeClasses} shrink-0 rounded-full overflow-hidden bg-rose-600 text-white font-extrabold relative ring-1 ring-white/40 cursor-zoom-in">
                         <img src="${escapeHtml(avatarUrl)}" alt="${escapeHtml(name)}" class="w-full h-full object-cover" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
                         <span style="display:none;" class="w-full h-full items-center justify-center">${initial}</span>
                     </span>
                 `;
             }
             return `
-                <span class="${sizeClasses} shrink-0 rounded-full bg-black/20 flex items-center justify-center font-extrabold">
+                <span class="avatar-hover-wrap ${sizeClasses} shrink-0 rounded-full bg-black/20 flex items-center justify-center font-extrabold">
                     ${initial}
                 </span>
             `;
@@ -1022,17 +1044,24 @@
                 const initial = escapeHtml(me.name.charAt(0).toUpperCase());
                 const defaultRacekAvatar = 'https://raw.githubusercontent.com/Bratri-v-lihu/rozvrh/main/skuby.jpg';
                 const avatarUrl = (me.avatar && me.avatar !== 'skuby.jpg') ? me.avatar : (state.mySlotIndex === 3 || me.name.toLowerCase().includes('racek') ? defaultRacekAvatar : '');
-                badge.className = `w-5 h-5 rounded-full ${me.color || 'bg-indigo-600'} text-white flex items-center justify-center text-[10px] font-bold overflow-hidden shrink-0`;
+                badge.className = `avatar-hover-wrap w-6 h-6 rounded-full ${me.color || 'bg-indigo-600'} text-white flex items-center justify-center text-[10px] font-bold overflow-hidden shrink-0`;
                 if (avatarUrl) {
+                    badge.classList.add('avatar-hover-trigger');
+                    badge.dataset.avatarSrc = avatarUrl;
+                    badge.dataset.avatarName = me.name;
                     badge.innerHTML = `<img src="${escapeHtml(avatarUrl)}" alt="${escapeHtml(me.name)}" class="w-full h-full object-cover" onerror="this.outerHTML='${initial}'">`;
                 } else {
+                    badge.classList.remove('avatar-hover-trigger');
+                    delete badge.dataset.avatarSrc;
+                    delete badge.dataset.avatarName;
                     badge.textContent = me.name.charAt(0).toUpperCase();
                 }
                 label.textContent = me.name;
                 footerName.textContent = me.name;
             } else {
                 badge.textContent = '?';
-                badge.className = 'w-5 h-5 rounded-full bg-slate-400 text-white flex items-center justify-center text-[10px] font-bold overflow-hidden shrink-0';
+                badge.className = 'avatar-hover-wrap w-6 h-6 rounded-full bg-slate-400 text-white flex items-center justify-center text-[10px] font-bold overflow-hidden shrink-0';
+                badge.classList.remove('avatar-hover-trigger');
                 label.textContent = 'Kdo jsi?';
                 footerName.textContent = 'Nevybráno (klepni nahoře)';
             }
@@ -1572,11 +1601,13 @@
                 const defaultRacekAvatar = 'https://raw.githubusercontent.com/Bratri-v-lihu/rozvrh/main/skuby.jpg';
                 const avatarUrl = (m.avatar && m.avatar !== 'skuby.jpg') ? m.avatar : (idx === 3 || m.name.toLowerCase().includes('racek') ? defaultRacekAvatar : '');
                 const avatarHtml = avatarUrl
-                    ? `<img src="${escapeHtml(avatarUrl)}" alt="${escapeHtml(m.name)}" class="w-8 h-8 rounded-full object-cover shrink-0 border border-slate-200 dark:border-slate-700" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
-                       <span style="display:none;" class="w-8 h-8 rounded-full ${m.color || MEMBER_COLORS[idx]} text-white font-bold items-center justify-center text-sm shrink-0">${escapeHtml(m.name.charAt(0).toUpperCase())}</span>`
-                    : `<span class="w-8 h-8 rounded-full ${m.color || MEMBER_COLORS[idx]} text-white font-bold flex items-center justify-center text-sm shrink-0">${escapeHtml(m.name.charAt(0).toUpperCase())}</span>`;
+                    ? `<span data-avatar-src="${escapeHtml(avatarUrl)}" data-avatar-name="${escapeHtml(m.name)}" class="avatar-hover-trigger avatar-hover-wrap w-9 h-9 rounded-full overflow-hidden shrink-0 border border-slate-200 dark:border-slate-700 cursor-zoom-in">
+                           <img src="${escapeHtml(avatarUrl)}" alt="${escapeHtml(m.name)}" class="w-full h-full object-cover" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+                           <span style="display:none;" class="w-full h-full ${m.color || MEMBER_COLORS[idx]} text-white font-bold items-center justify-center text-sm">${escapeHtml(m.name.charAt(0).toUpperCase())}</span>
+                       </span>`
+                    : `<span class="avatar-hover-wrap w-9 h-9 rounded-full ${m.color || MEMBER_COLORS[idx]} text-white font-bold flex items-center justify-center text-sm shrink-0">${escapeHtml(m.name.charAt(0).toUpperCase())}</span>`;
                 return `
-                    <button data-slot-idx="${idx}" class="select-slot-btn w-full flex items-center justify-between p-3 rounded-2xl border transition ${
+                    <button data-slot-idx="${idx}" class="group select-slot-btn w-full flex items-center justify-between p-3 rounded-2xl border transition ${
                         selected
                             ? 'border-indigo-600 bg-indigo-50/70 dark:bg-indigo-950/40'
                             : 'border-slate-200 dark:border-slate-800 hover:border-indigo-400'
@@ -1889,6 +1920,46 @@
             if (state.isEditMode) {
                 showToast('Klepni na tužku u libovolné hodiny pro úpravu');
             }
+        });
+
+        // Globální hover náhled profilovky při najetí myší
+        const avatarTooltip = document.getElementById('avatar-preview-tooltip');
+        const avatarTooltipImg = document.getElementById('avatar-preview-img');
+        const avatarTooltipName = document.getElementById('avatar-preview-name');
+
+        document.addEventListener('mouseover', (e) => {
+            const trigger = e.target.closest('.avatar-hover-trigger');
+            if (!trigger || !trigger.dataset.avatarSrc) return;
+            avatarTooltipImg.src = trigger.dataset.avatarSrc;
+            avatarTooltipName.textContent = trigger.dataset.avatarName || '';
+            avatarTooltip.classList.remove('hidden');
+            avatarTooltip.classList.add('flex');
+        });
+
+        document.addEventListener('mousemove', (e) => {
+            if (avatarTooltip.classList.contains('hidden')) return;
+            const offset = 16;
+            const tooltipWidth = 124;
+            const tooltipHeight = 140;
+            let left = e.clientX + offset;
+            let top = e.clientY + offset;
+
+            if (left + tooltipWidth > window.innerWidth - 8) {
+                left = e.clientX - tooltipWidth - offset;
+            }
+            if (top + tooltipHeight > window.innerHeight - 8) {
+                top = e.clientY - tooltipHeight - offset;
+            }
+            avatarTooltip.style.left = `${Math.max(8, left)}px`;
+            avatarTooltip.style.top = `${Math.max(8, top)}px`;
+        });
+
+        document.addEventListener('mouseout', (e) => {
+            const trigger = e.target.closest('.avatar-hover-trigger');
+            if (!trigger) return;
+            if (e.relatedTarget && trigger.contains(e.relatedTarget)) return;
+            avatarTooltip.classList.add('hidden');
+            avatarTooltip.classList.remove('flex');
         });
 
         // Inicializace aplikace a přihlášení do Firebase
