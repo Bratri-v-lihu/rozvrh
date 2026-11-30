@@ -165,6 +165,24 @@
             </div>
         </section>
 
+        <!-- Panel docházky a počítadlo času na robotu -->
+        <section id="attendance-stats-section" class="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl p-4 shadow-sm transition-all">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                <div class="flex items-center gap-2">
+                    <span class="text-sm font-extrabold text-slate-800 dark:text-slate-100 flex items-center gap-1.5">
+                        📊 Docházka & Čas na robotu
+                    </span>
+                    <span id="attendance-stats-subtitle" class="text-[11px] font-medium text-slate-500 dark:text-slate-400">Počítá se ze započatých hodin</span>
+                </div>
+                <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200/70 dark:border-emerald-800/50">
+                    ✓ Zelená = přítomen
+                </span>
+            </div>
+            <div id="attendance-stats-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+                <!-- Generováno dynamicky -->
+            </div>
+        </section>
+
         <!-- Ovládací lišta dnů + Režim zobrazení -->
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sticky top-[61px] z-20 bg-slate-50/95 dark:bg-slate-950/95 py-1.5 backdrop-blur-sm">
             <!-- Přepínač dnů v týdnu (Po - Pá) -->
@@ -611,28 +629,6 @@
             return '';
         }
 
-        // Pomocná funkce pro vykreslení profilového obrázku nebo iniciály s hover náhledem
-        function renderMemberAvatar(member, idx, sizeClasses = 'w-6 h-6 text-[10px]') {
-            const name = member?.name || '?';
-            const initial = escapeHtml(name.charAt(0).toUpperCase());
-            const avatarUrl = getMemberAvatarUrl(member, idx);
-            const fallbackBg = member?.color || MEMBER_COLORS[idx] || 'bg-indigo-600';
-            if (avatarUrl) {
-                return `
-                    <span data-avatar-src="${escapeHtml(avatarUrl)}" data-avatar-name="${escapeHtml(name)}"
-                        class="avatar-hover-trigger avatar-hover-wrap ${sizeClasses} shrink-0 rounded-full overflow-hidden ${fallbackBg} text-white font-extrabold relative ring-1 ring-white/40 cursor-zoom-in">
-                        <img src="${escapeHtml(avatarUrl)}" alt="${escapeHtml(name)}" class="w-full h-full object-cover" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
-                        <span style="display:none;" class="w-full h-full items-center justify-center">${initial}</span>
-                    </span>
-                `;
-            }
-            return `
-                <span class="avatar-hover-wrap ${sizeClasses} shrink-0 rounded-full bg-black/20 flex items-center justify-center font-extrabold">
-                    ${initial}
-                </span>
-            `;
-        }
-
         function createDefaultRoomData() {
             return {
                 members: getDefaultMembers(),
@@ -653,45 +649,81 @@
             return state.roomData.schedule || null;
         }
 
+        // Zjištění, zda daná vyučovací hodina již začala nebo proběhla (vše v minulosti je neměnné)
+        function isLessonLockedByTime(dayId, periodNum, weekKey = state.selectedWeek) {
+            if (weekKey === 'week2') return false; // Příští týden ještě nezačal
+
+            const now = new Date();
+            const jsDay = now.getDay(); // 0 = Ne, 1 = Po ... 5 = Pá, 6 = So
+            if (jsDay === 0 || jsDay === 6) {
+                // O víkendu už všechny hodiny aktuálního týdne proběhly
+                return true;
+            }
+
+            const dayIdx = DAYS.findIndex(d => d.id === dayId);
+            if (dayIdx === -1) return false;
+            const dayNum = dayIdx + 1; // 1 = Po ... 5 = Pá
+
+            if (dayNum < jsDay) return true;
+            if (dayNum > jsDay) return false;
+
+            const periodObj = PERIODS.find(p => p.num === periodNum);
+            if (!periodObj) return false;
+
+            const startPart = periodObj.time.split('–')[0]?.trim() || '00:00';
+            const [startH, startM] = startPart.split(':').map(Number);
+            const startMinutes = startH * 60 + startM;
+            const currentMinutes = now.getHours() * 60 + now.getMinutes();
+
+            return currentMinutes >= startMinutes;
+        }
+
         // Toast notifikace v horní části obrazovky
         function showToast(message, type = 'info') {
             const container = document.getElementById('toast-container');
             if (!container) return;
             const toast = document.createElement('div');
-            const bgClass = type === 'success'
-                ? 'bg-emerald-600 text-white'
-                : type === 'error'
-                    ? 'bg-rose-600 text-white'
-                    : 'bg-slate-800 dark:bg-slate-700 text-white';
-            toast.className = `${bgClass} px-4 py-2.5 rounded-2xl shadow-lg text-xs font-bold text-center animate-card transition-all`;
+            const bgClass = type === 'error'
+                ? 'bg-rose-600 text-white'
+                : type === 'success'
+                    ? 'bg-emerald-600 text-white'
+                    : 'bg-slate-900 dark:bg-slate-800 text-white';
+            toast.className = `${bgClass} px-4 py-2.5 rounded-2xl shadow-xl text-xs font-bold tracking-wide transition-all duration-300 transform translate-y-0 opacity-100`;
             toast.textContent = message;
             container.appendChild(toast);
+
             setTimeout(() => {
-                toast.style.opacity = '0';
-                toast.style.transform = 'translateY(-6px)';
-                setTimeout(() => toast.remove(), 220);
+                toast.classList.add('opacity-0', '-translate-y-2');
+                setTimeout(() => toast.remove(), 300);
             }, 2600);
         }
 
-        // Načtení uložených preferencí z URL a localStorage
+        // Načtení uložených preferencí (téma, místnost, slot)
         function loadUserPreferences() {
             try {
                 const savedTheme = localStorage.getItem('kmv_theme');
-                if (savedTheme === 'dark') {
+                if (savedTheme === 'dark' || (!savedTheme && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
                     document.documentElement.classList.add('dark');
                 }
             } catch (e) {}
 
+            let roomFromUrl = null;
             try {
-                const urlParams = new URLSearchParams(window.location.search);
-                const urlRoom = urlParams.get('room');
-                const savedRoom = localStorage.getItem('kmv_room_code');
-                if (urlRoom) {
-                    state.roomCode = urlRoom.toUpperCase().replace(/[^A-Z0-9-]/g, '') || '4A-GUZL';
-                } else if (savedRoom) {
-                    state.roomCode = savedRoom;
+                if (window.location.protocol !== 'blob:') {
+                    const params = new URLSearchParams(window.location.search);
+                    roomFromUrl = params.get('room');
                 }
+            } catch (e) {}
 
+            let savedRoom = null;
+            try {
+                savedRoom = localStorage.getItem('kmv_room_code');
+            } catch (e) {}
+
+            const initialRoom = (roomFromUrl || savedRoom || '4A-GUZL').toUpperCase().replace(/[^A-Z0-9-]/g, '');
+            state.roomCode = initialRoom || '4A-GUZL';
+
+            try {
                 const savedSlot = localStorage.getItem(`kmv_slot_${state.roomCode}`);
                 if (savedSlot !== null) {
                     state.mySlotIndex = parseInt(savedSlot, 10);
@@ -699,35 +731,25 @@
             } catch (e) {}
         }
 
-        function saveRoomCodeToStorage(code) {
-            state.roomCode = code;
-            try {
-                localStorage.setItem('kmv_room_code', code);
-            } catch (e) {
-                console.warn('Nelze uložit do localStorage:', e);
-            }
-            try {
-                if (window.location.protocol !== 'blob:') {
-                    const url = new URL(window.location.href);
-                    url.searchParams.set('room', code);
-                    window.history.replaceState({}, '', url);
-                }
-            } catch (e) {
-                // V náhledovém prostředí (blob/iframe) není replaceState povolen, bezpečně ignorujeme
-            }
-        }
-
-        // Přihlášení k odběru změn místnosti v reálném čase
+        // Připojení k místnosti ve Firestore a synchronizace v reálném čase
         async function subscribeToRoom(roomCode) {
-            if (!currentUser || !db) return;
+            if (!db) return;
             if (unsubscribeRoom) {
                 unsubscribeRoom();
+                unsubscribeRoom = null;
             }
 
-            saveRoomCodeToStorage(roomCode);
-            updateHeaderUI();
+            state.roomCode = roomCode;
+            try {
+                localStorage.setItem('kmv_room_code', roomCode);
+                if (window.location.protocol !== 'blob:') {
+                    const url = new URL(window.location.href);
+                    url.searchParams.set('room', roomCode);
+                    window.history.replaceState({}, '', url.toString());
+                }
+            } catch (e) {}
 
-            // RULE 1: Striktní cesta /artifacts/{appId}/public/data/{collectionName}/{documentId}
+            updateHeaderUI();
             const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'schedules', roomCode);
 
             try {
@@ -736,48 +758,37 @@
                     const initialData = createDefaultRoomData();
                     await setDoc(roomRef, initialData);
                 }
-            } catch (e) {
-                console.error('Chyba při vytváření místnosti:', e);
+            } catch (err) {
+                console.error('Chyba při kontrole místnosti:', err);
             }
 
-            unsubscribeRoom = onSnapshot(roomRef, async (docSnap) => {
+            unsubscribeRoom = onSnapshot(roomRef, (docSnap) => {
                 if (docSnap.exists()) {
                     const data = docSnap.data();
-                    // Automatická migrace starší místnosti na 2 týdny (week1, week2)
-                    if (!data.weeks) {
-                        const baseSched = data.schedule || buildScheduleTemplate();
+                    if (!data.weeks && data.schedule) {
                         data.weeks = {
-                            week1: JSON.parse(JSON.stringify(baseSched)),
+                            week1: data.schedule,
                             week2: buildScheduleTemplate()
                         };
-                        try {
-                            await updateDoc(roomRef, { weeks: data.weeks });
-                        } catch (e) {
-                            console.warn('Migrace týdnů odložena:', e);
-                        }
-                    } else if (!data.weeks.week2) {
-                        data.weeks.week2 = buildScheduleTemplate();
                     }
-
                     state.roomData = data;
                     renderAll();
-
-                    // Pokud uživatel ještě nevybral, kdo je, otevřeme mu výběr slotu
-                    if (state.mySlotIndex === null && !sessionStorage.getItem('kmv_prompted')) {
-                        sessionStorage.setItem('kmv_prompted', '1');
-                        openIdentityModal();
-                    }
                 }
-            }, (error) => {
-                console.error('Chyba real-time synchronizace:', error);
-                document.getElementById('connection-dot').className = 'w-2 h-2 rounded-full bg-rose-500';
+            }, (err) => {
+                console.error('Chyba synchronizace:', err);
+                showToast('Chyba při synchronizaci dat', 'error');
             });
         }
 
-        // Uložení změny stavu člena u konkrétní hodiny (POVOLENO POUZE PRO VLASTNÍ SLOT)
+        // Uložení změny stavu člena u konkrétní hodiny (POVOLENO POUZE PRO VLASTNÍ SLOT A NEZAPOČATOU HODINU)
         async function toggleMemberStatus(dayId, periodNum, memberIdx) {
             const activeSched = getActiveSchedule();
             if (!currentUser || !activeSched) return;
+
+            if (isLessonLockedByTime(dayId, periodNum)) {
+                showToast('Tato hodina už začala a nelze ji zpětně měnit 🔒', 'error');
+                return;
+            }
 
             if (state.mySlotIndex === null) {
                 openIdentityModal();
@@ -819,6 +830,11 @@
             const activeSched = getActiveSchedule();
             if (!currentUser || !activeSched) return;
 
+            if (isLessonLockedByTime(dayId, periodNum)) {
+                showToast('Tato hodina už začala a nelze ji zpětně měnit 🔒', 'error');
+                return;
+            }
+
             if (state.mySlotIndex === null) {
                 openIdentityModal();
                 showToast('Nejprve si vyber, kdo jsi!');
@@ -841,64 +857,75 @@
                     updatedAt: Date.now()
                 });
             } catch (err) {
-                console.error('Chyba při přímém uložení stavu:', err);
+                console.error('Chyba při uložení stavu:', err);
                 showToast('Nepodařilo se uložit změnu', 'error');
             }
         }
 
-        // Uložení předmětu, společné poznámky a vlastního komentáře k docházce
+        // Uložení názvu hodiny, poznámky a osobního komentáře (pouze pokud hodina ještě nezačala)
         async function saveLessonDetails(dayId, periodNum, subject, note, myComment) {
             const activeSched = getActiveSchedule();
             if (!currentUser || !activeSched) return;
 
-            const lesson = activeSched[dayId][periodNum];
-            lesson.subject = subject;
-            lesson.note = note;
-
-            const updatedComments = [...(lesson.comments || ['', '', '', ''])];
-            if (state.mySlotIndex !== null && typeof myComment === 'string') {
-                updatedComments[state.mySlotIndex] = myComment.trim();
+            if (isLessonLockedByTime(dayId, periodNum)) {
+                showToast('Proběhlou hodinu nelze zpětně upravovat 🔒', 'error');
+                return;
             }
-            lesson.comments = updatedComments;
+
+            const lesson = activeSched[dayId][periodNum];
+            const newComments = [...(lesson.comments || ['', '', '', ''])];
+            if (state.mySlotIndex !== null) {
+                newComments[state.mySlotIndex] = myComment;
+            }
+
+            activeSched[dayId][periodNum].subject = subject || 'Volno';
+            activeSched[dayId][periodNum].note = note;
+            activeSched[dayId][periodNum].comments = newComments;
             renderAll();
 
             try {
                 const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'schedules', state.roomCode);
                 await updateDoc(roomRef, {
-                    [`weeks.${state.selectedWeek}.${dayId}.${periodNum}.subject`]: subject,
+                    [`weeks.${state.selectedWeek}.${dayId}.${periodNum}.subject`]: subject || 'Volno',
                     [`weeks.${state.selectedWeek}.${dayId}.${periodNum}.note`]: note,
-                    [`weeks.${state.selectedWeek}.${dayId}.${periodNum}.comments`]: updatedComments,
+                    [`weeks.${state.selectedWeek}.${dayId}.${periodNum}.comments`]: newComments,
                     updatedAt: Date.now()
                 });
-                showToast('Hodina i komentář uloženy', 'success');
+                showToast('Hodina uložena ✓', 'success');
             } catch (err) {
-                console.error('Chyba při ukládání hodiny:', err);
-                showToast('Chyba při ukládání', 'error');
+                console.error('Chyba při ukládání detailů hodiny:', err);
+                showToast('Nepodařilo se uložit hodinu', 'error');
             }
         }
 
-        // HROMADNÁ ÚPRAVA: Nastaví můj stav pro všechny hodiny daného předmětu v aktuálním týdnu
-        async function applyBulkSubjectStatus(subjectPrefix, newStatus) {
+        // Hromadná změna stavu pro celý předmět (přeskočí již proběhlé/započaté hodiny)
+        async function applyBulkSubjectStatus(subjKey, targetStatus) {
+            const activeSched = getActiveSchedule();
+            if (!currentUser || !activeSched) return;
+
             if (state.mySlotIndex === null) {
                 openIdentityModal();
                 showToast('Nejprve si vyber, kdo jsi!');
                 return;
             }
-            const activeSched = getActiveSchedule();
-            if (!currentUser || !activeSched) return;
 
-            const updates = { updatedAt: Date.now() };
+            const updates = {};
             let changedCount = 0;
+            let skippedLocked = 0;
 
             DAYS.forEach(d => {
                 PERIODS.forEach(p => {
                     const lesson = activeSched[d.id]?.[p.num];
                     if (!lesson) return;
                     const parsed = parseBakalariCell(lesson.subject, lesson.note);
-                    const matchKey = parsed.isFreeSlot ? '__FREE_WINDOWS__' : parsed.code;
-                    if (matchKey === subjectPrefix) {
+                    const key = parsed.isFreeSlot ? '__FREE_WINDOWS__' : parsed.code;
+                    if (key === subjKey) {
+                        if (isLessonLockedByTime(d.id, p.num)) {
+                            skippedLocked++;
+                            return;
+                        }
                         const newStatuses = [...lesson.statuses];
-                        newStatuses[state.mySlotIndex] = newStatus;
+                        newStatuses[state.mySlotIndex] = targetStatus;
                         lesson.statuses = newStatuses;
                         updates[`weeks.${state.selectedWeek}.${d.id}.${p.num}.statuses`] = newStatuses;
                         changedCount++;
@@ -907,116 +934,318 @@
             });
 
             if (changedCount === 0) {
-                showToast('Žádné odpovídající hodiny nenalezeny');
+                showToast(skippedLocked > 0 ? 'Všechny tyto hodiny už proběhly a jsou zamčené 🔒' : 'Žádné hodiny k úpravě');
                 return;
             }
 
             renderAll();
             try {
                 const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'schedules', state.roomCode);
-                await updateDoc(roomRef, updates);
-                const label = subjectPrefix === '__FREE_WINDOWS__' ? 'volných oken' : `hodin (${subjectPrefix})`;
-                showToast(`Aktualizováno ${changedCount} ${label} ✓`, 'success');
+                await updateDoc(roomRef, { ...updates, updatedAt: Date.now() });
+                const extraNote = skippedLocked > 0 ? ` (${skippedLocked} proběhlých přeskočeno)` : '';
+                showToast(`Aktualizováno ${changedCount} budoucích hodin${extraNote} ✓`, 'success');
             } catch (err) {
                 console.error('Chyba hromadné úpravy:', err);
-                showToast('Chyba při hromadném ukládání', 'error');
+                showToast('Nepodařilo se uložit změny', 'error');
             }
         }
 
-        // HROMADNÁ ÚPRAVA: Nastaví můj stav pro celý vybraný den (buď jen volná okna, nebo všechny hodiny)
+        // Hromadná změna celého dne (přeskočí již proběhlé/započaté hodiny)
         async function applyBulkDayStatus(onlyFreeWindows, targetStatus) {
-            if (state.mySlotIndex === null) {
-                openIdentityModal();
-                showToast('Nejprve si vyber, kdo jsi!');
-                return;
-            }
             const activeSched = getActiveSchedule();
             if (!currentUser || !activeSched) return;
 
-            const dayId = state.selectedDay;
-            const updates = { updatedAt: Date.now() };
-            let count = 0;
-
-            PERIODS.forEach(p => {
-                const lesson = activeSched[dayId]?.[p.num];
-                if (!lesson) return;
-                const parsed = parseBakalariCell(lesson.subject, lesson.note);
-                if (!onlyFreeWindows || parsed.isFreeSlot) {
-                    const newStatuses = [...lesson.statuses];
-                    newStatuses[state.mySlotIndex] = targetStatus;
-                    lesson.statuses = newStatuses;
-                    updates[`weeks.${state.selectedWeek}.${dayId}.${p.num}.statuses`] = newStatuses;
-                    count++;
-                }
-            });
-
-            renderAll();
-            try {
-                const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'schedules', state.roomCode);
-                await updateDoc(roomRef, updates);
-                showToast(`Upraveno ${count} hodin v tomto dni ✓`, 'success');
-            } catch (err) {
-                console.error(err);
-                showToast('Chyba při ukládání', 'error');
-            }
-        }
-
-        // HROMADNÁ ÚPRAVA: Zkopíruje moje stavy z jednoho týdne do druhého
-        async function copyMyStatusesBetweenWeeks() {
             if (state.mySlotIndex === null) {
                 openIdentityModal();
                 showToast('Nejprve si vyber, kdo jsi!');
                 return;
             }
+
+            const updates = {};
+            let changedCount = 0;
+            let skippedLocked = 0;
+
+            PERIODS.forEach(p => {
+                const lesson = activeSched[state.selectedDay]?.[p.num];
+                if (!lesson) return;
+                const parsed = parseBakalariCell(lesson.subject, lesson.note);
+                if (onlyFreeWindows && !parsed.isFreeSlot) return;
+
+                if (isLessonLockedByTime(state.selectedDay, p.num)) {
+                    skippedLocked++;
+                    return;
+                }
+
+                const newStatuses = [...lesson.statuses];
+                newStatuses[state.mySlotIndex] = targetStatus;
+                lesson.statuses = newStatuses;
+                updates[`weeks.${state.selectedWeek}.${state.selectedDay}.${p.num}.statuses`] = newStatuses;
+                changedCount++;
+            });
+
+            if (changedCount === 0) {
+                showToast(skippedLocked > 0 ? 'Hodiny tohoto dne už proběhly a jsou zamčené 🔒' : 'Žádné volné hodiny k úpravě');
+                return;
+            }
+
+            renderAll();
+            try {
+                const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'schedules', state.roomCode);
+                await updateDoc(roomRef, { ...updates, updatedAt: Date.now() });
+                showToast(`Aktualizováno ${changedCount} budoucích hodin ✓`, 'success');
+            } catch (err) {
+                console.error('Chyba hromadné úpravy dne:', err);
+                showToast('Nepodařilo se uložit změny', 'error');
+            }
+        }
+
+        // Kopírování stavů mezi týdny (přeskočí v cílovém týdnu již započaté hodiny)
+        async function copyMyStatusesBetweenWeeks() {
             if (!currentUser || !state.roomData?.weeks) return;
+            if (state.mySlotIndex === null) {
+                openIdentityModal();
+                showToast('Nejprve si vyber, kdo jsi!');
+                return;
+            }
 
             const sourceWeek = state.selectedWeek;
             const targetWeek = sourceWeek === 'week1' ? 'week2' : 'week1';
             const srcSched = state.roomData.weeks[sourceWeek];
             const dstSched = state.roomData.weeks[targetWeek];
-            const updates = { updatedAt: Date.now() };
+            if (!srcSched || !dstSched) return;
+
+            const updates = {};
+            let copiedCount = 0;
 
             DAYS.forEach(d => {
                 PERIODS.forEach(p => {
-                    const myVal = srcSched[d.id]?.[p.num]?.statuses?.[state.mySlotIndex] || 'unknown';
-                    const newStatuses = [...(dstSched[d.id]?.[p.num]?.statuses || ['unknown', 'unknown', 'unknown', 'unknown'])];
-                    newStatuses[state.mySlotIndex] = myVal;
-                    dstSched[d.id][p.num].statuses = newStatuses;
-                    updates[`weeks.${targetWeek}.${d.id}.${p.num}.statuses`] = newStatuses;
+                    if (isLessonLockedByTime(d.id, p.num, targetWeek)) return;
+                    const srcStatus = srcSched[d.id]?.[p.num]?.statuses?.[state.mySlotIndex] || 'unknown';
+                    const dstLesson = dstSched[d.id]?.[p.num];
+                    if (dstLesson) {
+                        const newStatuses = [...dstLesson.statuses];
+                        newStatuses[state.mySlotIndex] = srcStatus;
+                        dstLesson.statuses = newStatuses;
+                        updates[`weeks.${targetWeek}.${d.id}.${p.num}.statuses`] = newStatuses;
+                        copiedCount++;
+                    }
                 });
             });
 
+            if (copiedCount === 0) {
+                showToast('Cílový týden už celý proběhl a je zamčený 🔒', 'error');
+                return;
+            }
+
+            renderAll();
             try {
                 const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'schedules', state.roomCode);
-                await updateDoc(roomRef, updates);
-                const targetName = targetWeek === 'week1' ? 'Tento týden' : 'Příští týden';
-                showToast(`Zkopírováno do: ${targetName} ✓`, 'success');
+                await updateDoc(roomRef, { ...updates, updatedAt: Date.now() });
+                showToast('Stavy zkopírovány do budoucích hodin ✓', 'success');
             } catch (err) {
-                console.error(err);
-                showToast('Chyba při kopírování týdne', 'error');
+                console.error('Chyba při kopírování týdne:', err);
+                showToast('Nepodařilo se zkopírovat týden', 'error');
             }
         }
 
-        // Uložení jména člena
+        // Uložení nového jména člena
         async function updateMemberName(slotIdx, newName) {
-            if (!currentUser || !state.roomData || !newName.trim()) return;
-            const trimmed = newName.trim();
-
-            const updatedMembers = [...state.roomData.members];
-            updatedMembers[slotIdx] = { ...updatedMembers[slotIdx], name: trimmed };
-            state.roomData.members = updatedMembers;
+            if (!currentUser || !state.roomData) return;
+            const clean = newName.trim();
+            if (!clean) return;
+            const newMembers = [...state.roomData.members];
+            newMembers[slotIdx] = { ...newMembers[slotIdx], name: clean };
+            state.roomData.members = newMembers;
             renderAll();
 
             try {
                 const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'schedules', state.roomCode);
-                await updateDoc(roomRef, {
-                    members: updatedMembers,
-                    updatedAt: Date.now()
-                });
-                showToast('Jméno aktualizováno', 'success');
+                await updateDoc(roomRef, { members: newMembers, updatedAt: Date.now() });
+                showToast('Přezdívka uložena ✓', 'success');
             } catch (err) {
-                console.error('Chyba ukládání jména:', err);
+                console.error('Chyba při ukládání jména:', err);
+                showToast('Nepodařilo se uložit jméno', 'error');
             }
+        }
+
+        // Pomocná funkce pro vykreslení profilového obrázku nebo iniciály s hover náhledem a zeleným kruhem docházky
+        function renderMemberAvatar(member, idx, sizeClasses = 'w-6 h-6 text-[10px]', attendancePct = null) {
+            const name = member?.name || '?';
+            const initial = escapeHtml(name.charAt(0).toUpperCase());
+            const avatarUrl = getMemberAvatarUrl(member, idx);
+            const fallbackBg = member?.color || MEMBER_COLORS[idx] || 'bg-indigo-600';
+
+            const innerMedia = avatarUrl
+                ? `<img src="${escapeHtml(avatarUrl)}" alt="${escapeHtml(name)}" class="w-full h-full object-cover" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+                   <span style="display:none;" class="w-full h-full ${fallbackBg} text-white items-center justify-center font-extrabold">${initial}</span>`
+                : `<span class="w-full h-full ${fallbackBg} text-white flex items-center justify-center font-extrabold">${initial}</span>`;
+
+            const hoverAttrs = avatarUrl
+                ? `data-avatar-src="${escapeHtml(avatarUrl)}" data-avatar-name="${escapeHtml(name)}"`
+                : '';
+            const triggerClass = avatarUrl ? 'avatar-hover-trigger cursor-zoom-in' : '';
+
+            if (attendancePct !== null && !isNaN(attendancePct)) {
+                const clampedPct = Math.max(0, Math.min(100, attendancePct));
+                const deg = Math.round((clampedPct / 100) * 360);
+                const ringStyle = `background: conic-gradient(#10b981 ${deg}deg, rgba(148, 163, 184, 0.25) ${deg}deg); padding: 2px;`;
+                return `
+                    <span ${hoverAttrs} title="${escapeHtml(name)} • Docházka: ${Math.round(clampedPct)} %"
+                        style="${ringStyle}"
+                        class="${triggerClass} avatar-hover-wrap ${sizeClasses} shrink-0 rounded-full relative">
+                        <span class="w-full h-full rounded-full overflow-hidden flex items-center justify-center bg-white dark:bg-slate-900">
+                            ${innerMedia}
+                        </span>
+                    </span>
+                `;
+            }
+
+            if (avatarUrl) {
+                return `
+                    <span ${hoverAttrs}
+                        class="${triggerClass} avatar-hover-wrap ${sizeClasses} shrink-0 rounded-full overflow-hidden ${fallbackBg} text-white font-extrabold relative ring-1 ring-white/40">
+                        ${innerMedia}
+                    </span>
+                `;
+            }
+            return `
+                <span class="avatar-hover-wrap ${sizeClasses} shrink-0 rounded-full bg-black/20 flex items-center justify-center font-extrabold">
+                    ${initial}
+                </span>
+            `;
+        }
+
+        // Výpočet docházky ze všech hodin, které už v daném týdnu začaly (zelená 'free' = přítomen, vše ostatní = nedocházka)
+        function calculateAttendanceStats() {
+            const activeSched = getActiveSchedule();
+            if (!activeSched || !state.roomData) return [];
+
+            const now = new Date();
+            const jsDay = now.getDay(); // 0 = Ne, 1 = Po ... 5 = Pá, 6 = So
+            const currentMinutes = now.getHours() * 60 + now.getMinutes();
+
+            const parseStartMinutes = (timeStr) => {
+                const startPart = timeStr.split('–')[0]?.trim() || '00:00';
+                const [h, m] = startPart.split(':').map(Number);
+                return h * 60 + m;
+            };
+
+            const stats = state.roomData.members.map((member, idx) => ({
+                idx,
+                member,
+                startedCount: 0,
+                presentCount: 0,
+                percent: 0
+            }));
+
+            DAYS.forEach((day, dayIdx) => {
+                const dayNum = dayIdx + 1; // 1 = Po ... 5 = Pá
+                PERIODS.forEach(period => {
+                    let hasStarted = false;
+
+                    if (state.selectedWeek === 'week2') {
+                        // Příští týden ještě nezačal
+                        hasStarted = false;
+                    } else if (jsDay === 0 || jsDay === 6) {
+                        // O víkendu už všechny hodiny v týdnu proběhly
+                        hasStarted = true;
+                    } else if (dayNum < jsDay) {
+                        hasStarted = true;
+                    } else if (dayNum === jsDay) {
+                        hasStarted = currentMinutes >= parseStartMinutes(period.time);
+                    }
+
+                    if (!hasStarted) return;
+
+                    const lesson = activeSched[day.id]?.[period.num];
+                    const statuses = lesson?.statuses || ['unknown', 'unknown', 'unknown', 'unknown'];
+
+                    stats.forEach(st => {
+                        st.startedCount += 1;
+                        if (statuses[st.idx] === 'free') {
+                            st.presentCount += 1;
+                        }
+                    });
+                });
+            });
+
+            stats.forEach(st => {
+                st.percent = st.startedCount > 0 ? Math.round((st.presentCount / st.startedCount) * 100) : 0;
+            });
+
+            return stats;
+        }
+
+        // Pomocný getter pro správné skloňování slova "hodina" v češtině
+        function formatCzechHoursLost(count) {
+            if (count === 1) return '1 hodinu';
+            if (count >= 2 && count <= 4) return `${count} hodiny`;
+            return `${count} hodin`;
+        }
+
+        // Vykreslení panelu docházky s rostoucím zeleným kruhem kolem avatara a počítadlem ztraceného času
+        function renderAttendanceStatsPanel() {
+            const grid = document.getElementById('attendance-stats-grid');
+            const subtitle = document.getElementById('attendance-stats-subtitle');
+            if (!grid || !state.roomData) return;
+
+            const stats = calculateAttendanceStats();
+            const totalStarted = stats[0]?.startedCount || 0;
+
+            if (subtitle) {
+                subtitle.textContent = totalStarted > 0
+                    ? `Započato ${totalStarted} z ${DAYS.length * PERIODS.length} hodin`
+                    : 'Týden ještě nezačal (0 započatých hodin)';
+            }
+
+            grid.innerHTML = stats.map(st => {
+                const isMe = state.mySlotIndex === st.idx;
+                const pct = st.percent;
+                const deg = Math.round((pct / 100) * 360);
+                const ringStyle = `background: conic-gradient(#10b981 ${deg}deg, rgba(148, 163, 184, 0.22) ${deg}deg);`;
+
+                const avatarUrl = getMemberAvatarUrl(st.member, st.idx);
+                const initial = escapeHtml((st.member.name || '?').charAt(0).toUpperCase());
+                const fallbackBg = st.member.color || MEMBER_COLORS[st.idx] || 'bg-indigo-600';
+
+                const avatarCore = avatarUrl
+                    ? `<img src="${escapeHtml(avatarUrl)}" alt="${escapeHtml(st.member.name)}" class="w-full h-full object-cover" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+                       <span style="display:none;" class="w-full h-full ${fallbackBg} text-white font-extrabold items-center justify-center text-sm">${initial}</span>`
+                    : `<span class="w-full h-full ${fallbackBg} text-white font-extrabold flex items-center justify-center text-sm">${initial}</span>`;
+
+                const hoverAttrs = avatarUrl
+                    ? `data-avatar-src="${escapeHtml(avatarUrl)}" data-avatar-name="${escapeHtml(st.member.name)}"`
+                    : '';
+                const hoverClass = avatarUrl ? 'avatar-hover-trigger cursor-zoom-in' : '';
+
+                const lostText = `${escapeHtml(st.member.name)} ztratil už ${formatCzechHoursLost(st.presentCount)} svého života`;
+
+                return `
+                    <div class="rounded-2xl border ${isMe ? 'border-indigo-400/70 bg-indigo-50/40 dark:bg-indigo-950/25' : 'border-slate-200/80 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40'} p-3 flex items-center gap-3 transition">
+                        <!-- Zelený kruhový ukazatel docházky rostoucí kolem avatara -->
+                        <div ${hoverAttrs} style="${ringStyle}" class="${hoverClass} avatar-hover-wrap w-14 h-14 rounded-full p-[3.5px] shrink-0 shadow-sm relative" title="Docházka: ${pct} % (${st.presentCount}/${st.startedCount})">
+                            <div class="w-full h-full rounded-full overflow-hidden bg-white dark:bg-slate-900 flex items-center justify-center border border-white/80 dark:border-slate-900">
+                                ${avatarCore}
+                            </div>
+                            <span class="absolute -bottom-1 -right-1 px-1.5 py-0.5 rounded-full text-[9px] font-extrabold bg-emerald-600 text-white shadow">
+                                ${pct}%
+                            </span>
+                        </div>
+
+                        <div class="min-w-0 flex-1">
+                            <div class="flex items-center justify-between gap-1">
+                                <span class="text-xs font-extrabold text-slate-800 dark:text-slate-100 truncate">
+                                    ${escapeHtml(st.member.name)}${isMe ? ' (Já)' : ''}
+                                </span>
+                                <span class="text-[10px] font-bold text-slate-400 shrink-0">${st.presentCount}/${st.startedCount}</span>
+                            </div>
+                            <p class="mt-1 text-[11px] font-semibold text-slate-600 dark:text-slate-300 leading-snug">
+                                🤖 ${lostText}
+                            </p>
+                        </div>
+                    </div>
+                `;
+            }).join('');
         }
 
         // Vykreslení kompletního rozhraní
@@ -1024,6 +1253,7 @@
             updateHeaderUI();
             updateWeekSwitcherUI();
             renderUpcomingLessonPanel();
+            renderAttendanceStatsPanel();
             renderSchedule();
             if (!document.getElementById('modal-identity').classList.contains('hidden')) {
                 renderIdentitySlots();
@@ -1174,63 +1404,78 @@
 
             const myStatus = state.mySlotIndex !== null ? lesson.statuses[state.mySlotIndex] : null;
             const comments = lesson.comments || ['', '', '', ''];
+            const isLocked = isLessonLockedByTime(dayObj.id, periodObj.num);
 
             container.innerHTML = `
                 <div class="space-y-3.5">
                     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                         <div>
-                            <h2 class="text-xl sm:text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white leading-tight">
-                                ${escapeHtml(lesson.subject || 'Volná hodina')}
-                            </h2>
+                            <div class="flex items-center gap-2 flex-wrap">
+                                <h2 class="text-xl sm:text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white leading-tight">
+                                    ${escapeHtml(lesson.subject || 'Volná hodina')}
+                                </h2>
+                                ${isLocked ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300">🔒 Již začala (neměnné)</span>` : ''}
+                            </div>
                             ${lesson.note ? `<div class="mt-1 text-xs font-semibold text-amber-700 dark:text-amber-300 flex items-center gap-1"><span>💬</span><span>${escapeHtml(lesson.note)}</span></div>` : ''}
                         </div>
 
-                        <div class="flex items-center gap-1.5 flex-wrap">
-                            <button data-up-status="free" class="upcoming-quick-btn px-3 py-1.5 rounded-xl text-xs font-extrabold border transition active:scale-95 ${
-                                myStatus === 'free'
-                                    ? 'bg-emerald-500 text-white border-emerald-600 shadow-sm'
-                                    : 'bg-white/90 dark:bg-slate-900/90 text-emerald-700 dark:text-emerald-300 border-emerald-300 dark:border-emerald-800 hover:bg-emerald-500 hover:text-white'
-                            }">✓ Volno</button>
-                            <button data-up-status="want" class="upcoming-quick-btn px-3 py-1.5 rounded-xl text-xs font-extrabold border transition active:scale-95 ${
-                                myStatus === 'want'
-                                    ? 'bg-amber-400 text-slate-950 border-amber-500 shadow-sm'
-                                    : 'bg-white/90 dark:bg-slate-900/90 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-800 hover:bg-amber-400 hover:text-slate-950'
-                            }">★ Chci být</button>
-                            <button data-up-status="blocked" class="upcoming-quick-btn px-3 py-1.5 rounded-xl text-xs font-extrabold border transition active:scale-95 ${
-                                myStatus === 'blocked'
-                                    ? 'bg-rose-500 text-white border-rose-600 shadow-sm'
-                                    : 'bg-white/90 dark:bg-slate-900/90 text-rose-700 dark:text-rose-300 border-rose-300 dark:border-rose-800 hover:bg-rose-500 hover:text-white'
-                            }">✕ Nepustí</button>
-                            <button id="btn-upcoming-comment" class="px-2.5 py-1.5 rounded-xl text-xs font-bold bg-white/90 dark:bg-slate-900/90 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 hover:border-indigo-500 transition" title="Přidat komentář k docházce">
-                                💬 Komentář
-                            </button>
-                        </div>
+                        ${isLocked ? `
+                            <div class="text-xs font-semibold text-slate-500 dark:text-slate-400 bg-white/70 dark:bg-slate-900/70 px-3 py-1.5 rounded-xl border border-slate-200/80 dark:border-slate-800">
+                                🔒 Docházka je uzavřena
+                            </div>
+                        ` : `
+                            <div class="flex items-center gap-1.5 flex-wrap">
+                                <button data-up-status="free" class="upcoming-quick-btn px-3 py-1.5 rounded-xl text-xs font-extrabold border transition active:scale-95 ${
+                                    myStatus === 'free'
+                                        ? 'bg-emerald-500 text-white border-emerald-600 shadow-sm'
+                                        : 'bg-white/90 dark:bg-slate-900/90 text-emerald-700 dark:text-emerald-300 border-emerald-300 dark:border-emerald-800 hover:bg-emerald-500 hover:text-white'
+                                }">✓ Volno</button>
+                                <button data-up-status="want" class="upcoming-quick-btn px-3 py-1.5 rounded-xl text-xs font-extrabold border transition active:scale-95 ${
+                                    myStatus === 'want'
+                                        ? 'bg-amber-400 text-slate-950 border-amber-500 shadow-sm'
+                                        : 'bg-white/90 dark:bg-slate-900/90 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-800 hover:bg-amber-400 hover:text-slate-950'
+                                }">★ Chci být</button>
+                                <button data-up-status="blocked" class="upcoming-quick-btn px-3 py-1.5 rounded-xl text-xs font-extrabold border transition active:scale-95 ${
+                                    myStatus === 'blocked'
+                                        ? 'bg-rose-500 text-white border-rose-600 shadow-sm'
+                                        : 'bg-white/90 dark:bg-slate-900/90 text-rose-700 dark:text-rose-300 border-rose-300 dark:border-rose-800 hover:bg-rose-500 hover:text-white'
+                                }">✕ Nepustí</button>
+                                <button id="btn-upcoming-comment" class="px-2.5 py-1.5 rounded-xl text-xs font-bold bg-white/90 dark:bg-slate-900/90 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 hover:border-indigo-500 transition" title="Přidat komentář k docházce">
+                                    💬 Komentář
+                                </button>
+                            </div>
+                        `}
                     </div>
 
                     <!-- Přehled účasti všech 4 členů na této hodině -->
                     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
-                        ${state.roomData.members.map((member, idx) => {
-                            const st = lesson.statuses[idx] || 'unknown';
-                            const cfg = STATUS_CONFIG[st] || STATUS_CONFIG.unknown;
-                            const isMe = state.mySlotIndex === idx;
-                            const memberComment = comments[idx] || '';
-                            return `
-                                <div data-up-member="${idx}" class="upcoming-member-card rounded-xl border p-2.5 transition ${cfg.badgeBg} ${isMe ? 'ring-2 ring-indigo-500 ring-offset-1 dark:ring-offset-slate-900 cursor-pointer active:scale-[0.98]' : ''}">
-                                    <div class="flex items-center justify-between gap-1.5">
-                                        <div class="flex items-center gap-1.5 min-w-0">
-                                            ${renderMemberAvatar(member, idx, 'w-5 h-5 text-[10px]')}
-                                            <span class="text-xs font-extrabold truncate">${escapeHtml(member.name)}${isMe ? ' (Já)' : ''}</span>
+                        ${(() => {
+                            const attStats = calculateAttendanceStats();
+                            return state.roomData.members.map((member, idx) => {
+                                const st = lesson.statuses[idx] || 'unknown';
+                                const cfg = STATUS_CONFIG[st] || STATUS_CONFIG.unknown;
+                                const isMe = state.mySlotIndex === idx;
+                                const canEdit = isMe && !isLocked;
+                                const memberComment = comments[idx] || '';
+                                const memberPct = attStats[idx]?.percent ?? 0;
+                                return `
+                                    <div data-up-member="${idx}" class="upcoming-member-card rounded-xl border p-2.5 transition ${cfg.badgeBg} ${canEdit ? 'ring-2 ring-indigo-500 ring-offset-1 dark:ring-offset-slate-900 cursor-pointer active:scale-[0.98]' : 'opacity-90'}">
+                                        <div class="flex items-center justify-between gap-1.5">
+                                            <div class="flex items-center gap-1.5 min-w-0">
+                                                ${renderMemberAvatar(member, idx, 'w-6 h-6 text-[10px]', memberPct)}
+                                                <span class="text-xs font-extrabold truncate">${escapeHtml(member.name)}${isMe ? ' (Já)' : ''}</span>
+                                            </div>
+                                            <span class="text-[11px] font-extrabold shrink-0">${canEdit ? `${cfg.icon} ${cfg.shortLabel}` : `🔒 ${cfg.shortLabel}`}</span>
                                         </div>
-                                        <span class="text-[11px] font-extrabold shrink-0">${cfg.icon} ${cfg.shortLabel}</span>
+                                        ${memberComment ? `
+                                            <div class="mt-1.5 pt-1 border-t border-black/10 dark:border-white/15 text-[11px] font-medium leading-snug break-words">
+                                                💬 „${escapeHtml(memberComment)}“
+                                            </div>
+                                        ` : ''}
                                     </div>
-                                    ${memberComment ? `
-                                        <div class="mt-1.5 pt-1 border-t border-black/10 dark:border-white/15 text-[11px] font-medium leading-snug break-words">
-                                            💬 „${escapeHtml(memberComment)}“
-                                        </div>
-                                    ` : ''}
-                                </div>
-                            `;
-                        }).join('')}
+                                `;
+                            }).join('');
+                        })()}
                     </div>
                 </div>
             `;
@@ -1304,6 +1549,7 @@
                     const isAllFree = freeCount === 4;
                     const isMajorityFree = freeCount >= 2 && lesson.statuses.filter(s => s === 'blocked').length === 0;
                     const parsed = parseBakalariCell(lesson.subject, lesson.note);
+                    const isLocked = isLessonLockedByTime(day.id, period.num);
 
                     if (state.filterOnlyCommonFree && !isAllFree) {
                         return `<td class="border-b border-r border-slate-200 dark:border-slate-800 p-1 bg-slate-50/40 dark:bg-slate-950/40"></td>`;
@@ -1352,10 +1598,11 @@
                     return `
                         <td class="border-b border-r border-slate-200 dark:border-slate-800 p-1 align-top">
                             <div data-grid-day="${day.id}" data-grid-period="${period.num}"
-                                class="bakalari-cell cursor-pointer rounded-lg border p-1.5 min-h-[76px] flex flex-col justify-between transition hover:brightness-95 active:scale-[0.98] ${cellBg}">
-                                <!-- Horní řádek: Poznámka a učebna -->
+                                title="${isLocked ? 'Hodina již proběhla (zamčeno)' : 'Klepnutím přepneš svůj stav'}"
+                                class="bakalari-cell ${isLocked ? 'cursor-not-allowed opacity-75' : 'cursor-pointer hover:brightness-95 active:scale-[0.98]'} rounded-lg border p-1.5 min-h-[76px] flex flex-col justify-between transition ${cellBg}">
+                                <!-- Horní řádek: Zámeček / Poznámka a učebna -->
                                 <div class="flex items-center justify-between gap-1 text-[9px] font-semibold text-slate-500 dark:text-slate-400 leading-none">
-                                    <span class="truncate max-w-[44px]">${lesson.note ? '💬' : ''}</span>
+                                    <span class="truncate max-w-[44px]">${isLocked ? '🔒' : (lesson.note ? '💬' : '')}</span>
                                     <span class="font-bold text-slate-600 dark:text-slate-300">${escapeHtml(parsed.room)}</span>
                                 </div>
 
@@ -1439,6 +1686,7 @@
             }
 
             const daysToRender = DAYS.filter(d => d.id === state.selectedDay);
+            const attendanceStats = calculateAttendanceStats();
             container.className = 'space-y-3 animate-card';
 
             container.innerHTML = daysToRender.map(day => {
@@ -1455,6 +1703,7 @@
                     const blockedCount = lesson.statuses.filter(s => s === 'blocked').length;
                     const isAllFree = freeCount === 4;
                     const isMajorityFree = freeCount === 3 && blockedCount === 0;
+                    const isLocked = isLessonLockedByTime(day.id, period.num);
 
                     if (state.filterOnlyCommonFree && !isAllFree) {
                         return '';
@@ -1473,7 +1722,7 @@
                     const myStatus = state.mySlotIndex !== null ? lesson.statuses[state.mySlotIndex] : null;
 
                     return `
-                        <div id="lesson-card-${day.id}-${period.num}" class="${cardBorder} rounded-2xl p-3.5 shadow-sm transition-all">
+                        <div id="lesson-card-${day.id}-${period.num}" class="${cardBorder} ${isLocked ? 'opacity-80' : ''} rounded-2xl p-3.5 shadow-sm transition-all">
                             <!-- Horní řádek: Číslo hodiny, čas, předmět a tlačítko úpravy -->
                             <div class="flex items-start justify-between gap-2 mb-2.5">
                                 <div class="flex items-center gap-2.5 min-w-0">
@@ -1487,6 +1736,7 @@
                                                 ${escapeHtml(lesson.subject || 'Volná hodina')}
                                             </h3>
                                             ${isAllFree ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-500 text-white shadow-sm">Všichni volno! 🎉</span>` : ''}
+                                            ${isLocked ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/80 dark:bg-slate-800 text-slate-600 dark:text-slate-400">🔒 Uzavřeno</span>` : ''}
                                         </div>
                                         <div class="text-[11px] text-slate-400 dark:text-slate-500 font-medium">
                                             ${period.time}
@@ -1494,39 +1744,45 @@
                                     </div>
                                 </div>
 
-                                <!-- Rychlá volba pro MĚ + Úprava předmětu -->
-                                <div class="flex items-center gap-1 shrink-0 flex-wrap justify-end">
-                                    <button data-quick-day="${day.id}" data-quick-period="${period.num}" data-quick-status="free"
-                                        class="quick-my-btn px-2 py-1.5 rounded-xl text-[11px] sm:text-xs font-bold border transition active:scale-95 ${
-                                            myStatus === 'free'
-                                                ? 'bg-emerald-500 text-white border-emerald-600 shadow-sm'
-                                                : 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/60 hover:bg-emerald-100'
-                                        }" title="Volno / Můžu">
-                                        Volno
-                                    </button>
-                                    <button data-quick-day="${day.id}" data-quick-period="${period.num}" data-quick-status="want"
-                                        class="quick-my-btn px-2 py-1.5 rounded-xl text-[11px] sm:text-xs font-bold border transition active:scale-95 ${
-                                            myStatus === 'want'
-                                                ? 'bg-amber-400 text-slate-950 border-amber-500 shadow-sm'
-                                                : 'bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-800/60 hover:bg-amber-100'
-                                        }" title="Chci být na hodině">
-                                        Chci být
-                                    </button>
-                                    <button data-quick-day="${day.id}" data-quick-period="${period.num}" data-quick-status="blocked"
-                                        class="quick-my-btn px-2 py-1.5 rounded-xl text-[11px] sm:text-xs font-bold border transition active:scale-95 ${
-                                            myStatus === 'blocked'
-                                                ? 'bg-rose-500 text-white border-rose-600 shadow-sm'
-                                                : 'bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800/60 hover:bg-rose-100'
-                                        }" title="Profesor mě nepustí">
-                                        Nepustí
-                                    </button>
+                                <!-- Rychlá volba pro MĚ + Úprava předmětu (skryto u proběhlých hodin) -->
+                                ${isLocked ? `
+                                    <span class="text-[11px] font-semibold text-slate-400 px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800/80 shrink-0">
+                                        🔒 Proběhlo
+                                    </span>
+                                ` : `
+                                    <div class="flex items-center gap-1 shrink-0 flex-wrap justify-end">
+                                        <button data-quick-day="${day.id}" data-quick-period="${period.num}" data-quick-status="free"
+                                            class="quick-my-btn px-2 py-1.5 rounded-xl text-[11px] sm:text-xs font-bold border transition active:scale-95 ${
+                                                myStatus === 'free'
+                                                    ? 'bg-emerald-500 text-white border-emerald-600 shadow-sm'
+                                                    : 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/60 hover:bg-emerald-100'
+                                            }" title="Volno / Můžu">
+                                            Volno
+                                        </button>
+                                        <button data-quick-day="${day.id}" data-quick-period="${period.num}" data-quick-status="want"
+                                            class="quick-my-btn px-2 py-1.5 rounded-xl text-[11px] sm:text-xs font-bold border transition active:scale-95 ${
+                                                myStatus === 'want'
+                                                    ? 'bg-amber-400 text-slate-950 border-amber-500 shadow-sm'
+                                                    : 'bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-800/60 hover:bg-amber-100'
+                                            }" title="Chci být na hodině">
+                                            Chci být
+                                        </button>
+                                        <button data-quick-day="${day.id}" data-quick-period="${period.num}" data-quick-status="blocked"
+                                            class="quick-my-btn px-2 py-1.5 rounded-xl text-[11px] sm:text-xs font-bold border transition active:scale-95 ${
+                                                myStatus === 'blocked'
+                                                    ? 'bg-rose-500 text-white border-rose-600 shadow-sm'
+                                                    : 'bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800/60 hover:bg-rose-100'
+                                            }" title="Profesor mě nepustí">
+                                            Nepustí
+                                        </button>
 
-                                    <button data-edit-day="${day.id}" data-edit-period="${period.num}"
-                                        class="edit-lesson-btn flex items-center gap-1 px-2 py-1.5 rounded-xl text-xs font-semibold text-slate-500 dark:text-slate-400 hover:text-indigo-600 hover:bg-slate-100 dark:hover:bg-slate-800 transition" title="Okomentovat docházku nebo upravit předmět">
-                                        <span>💬</span>
-                                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"></path></svg>
-                                    </button>
-                                </div>
+                                        <button data-edit-day="${day.id}" data-edit-period="${period.num}"
+                                            class="edit-lesson-btn flex items-center gap-1 px-2 py-1.5 rounded-xl text-xs font-semibold text-slate-500 dark:text-slate-400 hover:text-indigo-600 hover:bg-slate-100 dark:hover:bg-slate-800 transition" title="Okomentovat docházku nebo upravit předmět">
+                                            <span>💬</span>
+                                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"></path></svg>
+                                        </button>
+                                    </div>
+                                `}
                             </div>
 
                             <!-- Poznámka k hodině (pokud existuje) -->
@@ -1537,38 +1793,40 @@
                                 </div>
                             ` : ''}
 
-                            <!-- 4 spolužáci (interaktivní jen vlastní slot, ostatní zamčení + osobní komentáře) -->
+                            <!-- 4 spolužáci (interaktivní jen vlastní slot u budoucích hodin, vše ostatní uzamčeno) -->
                             <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
                                 ${state.roomData.members.map((member, idx) => {
                                     const st = lesson.statuses[idx] || 'unknown';
                                     const cfg = STATUS_CONFIG[st] || STATUS_CONFIG.unknown;
                                     const isMe = state.mySlotIndex === idx;
+                                    const canEditSlot = isMe && !isLocked;
                                     const mComment = memberComments[idx] || '';
+                                    const memberPct = attendanceStats[idx]?.percent ?? 0;
                                     return `
                                         <div class="flex flex-col rounded-xl border overflow-hidden transition ${cfg.badgeBg} ${
-                                            isMe
+                                            canEditSlot
                                                 ? 'ring-2 ring-indigo-500 ring-offset-1 dark:ring-offset-slate-900'
                                                 : 'opacity-90'
                                         }">
                                             <button data-toggle-day="${day.id}" data-toggle-period="${period.num}" data-member-idx="${idx}"
-                                                title="${isMe ? 'Klepnutím změníš svůj stav' : `${escapeHtml(member.name)} (pouze pro čtení)`}"
-                                                class="member-status-btn w-full flex items-center justify-between gap-1.5 px-2.5 py-2 text-left ${isMe ? 'active:scale-95 cursor-pointer' : 'cursor-not-allowed'}">
+                                                title="${isLocked ? 'Hodina již proběhla (nelze měnit)' : (isMe ? 'Klepnutím změníš svůj stav' : `${escapeHtml(member.name)} (pouze pro čtení)`)}"
+                                                class="member-status-btn w-full flex items-center justify-between gap-1.5 px-2.5 py-2 text-left ${canEditSlot ? 'active:scale-95 cursor-pointer' : 'cursor-not-allowed'}">
                                                 <div class="flex items-center gap-1.5 min-w-0">
-                                                    ${renderMemberAvatar(member, idx, 'w-5 h-5 text-[9px]')}
+                                                    ${renderMemberAvatar(member, idx, 'w-6 h-6 text-[9px]', memberPct)}
                                                     <div class="min-w-0">
                                                         <div class="text-xs font-bold truncate leading-tight">${escapeHtml(member.name)}${isMe ? ' (Já)' : ''}</div>
                                                         <div class="text-[10px] opacity-85 truncate leading-tight">${cfg.shortLabel}</div>
                                                     </div>
                                                 </div>
                                                 <span class="text-xs font-extrabold shrink-0 opacity-95">
-                                                    ${isMe ? cfg.icon : `<span class="opacity-70 text-[10px]">🔒</span>`}
+                                                    ${canEditSlot ? cfg.icon : `<span class="opacity-70 text-[10px]">🔒</span>`}
                                                 </span>
                                             </button>
                                             ${mComment ? `
                                                 <div class="px-2.5 py-1 bg-black/10 dark:bg-black/25 text-[10px] font-medium leading-tight break-words border-t border-black/10">
                                                     💬 ${escapeHtml(mComment)}
                                                 </div>
-                                            ` : isMe ? `
+                                            ` : canEditSlot ? `
                                                 <button data-comment-day="${day.id}" data-comment-period="${period.num}"
                                                     class="add-my-comment-btn w-full px-2.5 py-1 bg-black/5 hover:bg-black/10 text-[10px] font-semibold text-left opacity-80 hover:opacity-100 border-t border-black/10 transition">
                                                     + přidat důvod / vzkaz
@@ -1677,6 +1935,10 @@
         function openLessonModal(dayId, periodNum, focusComment = false) {
             const activeSched = getActiveSchedule();
             if (!activeSched) return;
+            if (isLessonLockedByTime(dayId, periodNum)) {
+                showToast('Tato hodina už začala a nelze ji zpětně upravovat 🔒', 'error');
+                return;
+            }
             state.editingLesson = { dayId, periodNum };
             const dayObj = DAYS.find(d => d.id === dayId);
             const periodObj = PERIODS.find(p => p.num === periodNum);
