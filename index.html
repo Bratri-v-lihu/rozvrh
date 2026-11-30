@@ -1302,6 +1302,7 @@
 
                     const freeCount = lesson.statuses.filter(s => s === 'free').length;
                     const isAllFree = freeCount === 4;
+                    const isMajorityFree = freeCount >= 2 && lesson.statuses.filter(s => s === 'blocked').length === 0;
                     const parsed = parseBakalariCell(lesson.subject, lesson.note);
 
                     if (state.filterOnlyCommonFree && !isAllFree) {
@@ -1310,22 +1311,40 @@
 
                     const cellBg = isAllFree
                         ? 'bg-emerald-100/90 dark:bg-emerald-950/60 border-emerald-400 dark:border-emerald-600 ring-1 ring-emerald-500'
-                        : parsed.isFreeSlot
-                            ? 'bg-slate-50/60 dark:bg-slate-900/40 border-dashed border-slate-200 dark:border-slate-800'
-                            : 'bg-[#eef4f8] dark:bg-slate-800/90 border-slate-300/80 dark:border-slate-700';
+                        : isMajorityFree
+                            ? 'bg-emerald-50/60 dark:bg-emerald-950/25 border-emerald-300/70 dark:border-emerald-800/70'
+                            : parsed.isFreeSlot
+                                ? 'bg-slate-50/60 dark:bg-slate-900/40 border-dashed border-slate-200 dark:border-slate-800'
+                                : 'bg-[#eef4f8] dark:bg-slate-800/90 border-slate-300/80 dark:border-slate-700';
+
+                    const statusRingMap = {
+                        free: 'ring-2 ring-emerald-400 border-emerald-500 opacity-100',
+                        want: 'ring-2 ring-amber-400 border-amber-500 opacity-100',
+                        blocked: 'ring-2 ring-rose-500 border-rose-500 opacity-100',
+                        unknown: 'ring-1 ring-slate-300/60 dark:ring-slate-600/60 opacity-45 grayscale'
+                    };
+
+                    const statusStripMap = {
+                        free: 'bg-emerald-500',
+                        want: 'bg-amber-400',
+                        blocked: 'bg-rose-500',
+                        unknown: 'bg-slate-400/50'
+                    };
 
                     const memberDots = state.roomData.members.map((m, idx) => {
                         const st = lesson.statuses[idx] || 'unknown';
                         const cfg = STATUS_CONFIG[st] || STATUS_CONFIG.unknown;
-                        const isMe = state.mySlotIndex === idx;
                         const avatarUrl = getMemberAvatarUrl(m, idx);
+                        const statusRing = statusRingMap[st] || statusRingMap.unknown;
+                        const statusStrip = statusStripMap[st] || statusStripMap.unknown;
                         const innerBadge = avatarUrl
                             ? `<img src="${escapeHtml(avatarUrl)}" alt="${escapeHtml(m.name)}" class="w-full h-full object-cover" onerror="this.outerHTML='${escapeHtml(m.name.charAt(0).toUpperCase())}'">`
                             : escapeHtml(m.name.charAt(0).toUpperCase());
                         return `
                             <span title="${escapeHtml(m.name)}: ${cfg.label}"
-                                class="inline-flex items-center justify-center w-4 h-4 rounded overflow-hidden text-[8px] font-extrabold ${cfg.badgeBg} ${isMe ? 'ring-1 ring-indigo-600 dark:ring-white' : ''}">
+                                class="relative inline-flex items-center justify-center w-[17px] h-[17px] rounded overflow-hidden text-[8px] font-extrabold ${cfg.badgeBg} ${statusRing}">
                                 ${innerBadge}
+                                <span class="absolute bottom-0 inset-x-0 h-[3px] ${statusStrip}"></span>
                             </span>
                         `;
                     }).join('');
