@@ -326,6 +326,27 @@
                     <input type="text" id="input-my-attendance-comment" maxlength="50" placeholder="Např. Jdu k lékaři, píšeme test, můžu až 13:00..." class="w-full px-3.5 py-2 rounded-xl bg-white dark:bg-slate-900 border border-indigo-200 dark:border-indigo-800 focus:border-indigo-500 outline-none text-sm">
                 </div>
 
+                <!-- Nastavit stejný stav pro VŠECHNY 4 členy u této konkrétní hodiny -->
+                <div id="lesson-all-members-box" class="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-2">
+                    <div class="text-xs font-bold text-slate-700 dark:text-slate-200 flex items-center gap-1.5">
+                        <span>👥</span> Nastavit stejný stav pro <strong>všechny 4 členy</strong> v této hodině:
+                    </div>
+                    <div class="grid grid-cols-2 gap-1.5">
+                        <button type="button" data-all-members-status="free" class="all-members-lesson-btn py-2 px-2.5 rounded-xl text-xs font-bold bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 hover:bg-emerald-500 hover:text-white transition">
+                            ✓ Všichni Volno
+                        </button>
+                        <button type="button" data-all-members-status="want" class="all-members-lesson-btn py-2 px-2.5 rounded-xl text-xs font-bold bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800 hover:bg-amber-400 hover:text-slate-950 transition">
+                            ★ Všichni Chci být
+                        </button>
+                        <button type="button" data-all-members-status="blocked" class="all-members-lesson-btn py-2 px-2.5 rounded-xl text-xs font-bold bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800 hover:bg-rose-500 hover:text-white transition">
+                            ✕ Všichni Nepustí
+                        </button>
+                        <button type="button" data-all-members-status="unknown" class="all-members-lesson-btn py-2 px-2.5 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-slate-200 transition">
+                            – Všem vymazat
+                        </button>
+                    </div>
+                </div>
+
                 <!-- Rychlá hromadná změna stavu pro stejný předmět v celém týdnu -->
                 <div id="lesson-bulk-subject-box" class="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-2">
                     <div class="text-xs font-bold text-slate-700 dark:text-slate-200 flex items-center gap-1.5">
@@ -895,6 +916,34 @@
             } catch (err) {
                 console.error('Chyba při ukládání detailů hodiny:', err);
                 showToast('Nepodařilo se uložit hodinu', 'error');
+            }
+        }
+
+        // Nastavení stejného stavu pro všechny 4 členy u jedné konkrétní hodiny (např. písemka / odpadlá hodina)
+        async function setAllMembersLessonStatus(dayId, periodNum, targetStatus) {
+            const activeSched = getActiveSchedule();
+            if (!currentUser || !activeSched) return;
+
+            if (isLessonLockedByTime(dayId, periodNum)) {
+                showToast('Tato hodina už začala a nelze ji zpětně měnit 🔒', 'error');
+                return;
+            }
+
+            const newStatuses = [targetStatus, targetStatus, targetStatus, targetStatus];
+            activeSched[dayId][periodNum].statuses = newStatuses;
+            renderAll();
+
+            const statusName = STATUS_CONFIG[targetStatus]?.label || targetStatus;
+            try {
+                const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'schedules', state.roomCode);
+                await updateDoc(roomRef, {
+                    [`weeks.${state.selectedWeek}.${dayId}.${periodNum}.statuses`]: newStatuses,
+                    updatedAt: Date.now()
+                });
+                showToast(`Všem 4 členům nastaveno: ${statusName} ✓`, 'success');
+            } catch (err) {
+                console.error('Chyba při hromadném nastavení hodiny:', err);
+                showToast('Nepodařilo se uložit změnu pro všechny', 'error');
             }
         }
 
@@ -2159,6 +2208,15 @@
                 const subjKey = document.getElementById('lesson-bulk-subject-box').dataset.targetSubject;
                 const status = btn.dataset.bulkSubjStatus;
                 await applyBulkSubjectStatus(subjKey, status);
+                document.getElementById('modal-lesson').classList.add('hidden');
+            });
+        });
+
+        document.querySelectorAll('.all-members-lesson-btn').forEach(btn => {
+            btn.addEventListener('click', async () => {
+                if (!state.editingLesson) return;
+                const status = btn.dataset.allMembersStatus;
+                await setAllMembersLessonStatus(state.editingLesson.dayId, state.editingLesson.periodNum, status);
                 document.getElementById('modal-lesson').classList.add('hidden');
             });
         });
